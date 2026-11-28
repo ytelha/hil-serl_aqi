@@ -54,6 +54,7 @@ from serl_launcher.utils.launcher import (
 from serl_launcher.wrappers.chunking import ChunkingWrapper  # noqa: F401
 from serl_launcher.aqi.runtime import make_proprio_slicer, _state_vec
 from serl_launcher.aqi import stats as aqi_stats
+from serl_launcher.utils import q_bias as qbias
 
 from experiments.mappings import CONFIG_MAPPING
 import ruler_select
@@ -144,6 +145,16 @@ flags.DEFINE_integer("select_newest", 0,
                      "checkpoints (after the other two). 0 = all.")
 flags.DEFINE_integer("max_steps", 0,
                      "Per-trial step cap; 0 = env's own horizon.")
+flags.DEFINE_boolean("q_bias", False,
+                     "Also record the critics' estimate Q(s_t, a_t) of every step "
+                     "against the discounted return that followed (REDQ's "
+                     "estimation bias; serl_launcher/utils/q_bias.py): per trial in "
+                     "trials.jsonl, per checkpoint in cell.json. The actions, and so "
+                     "the success, are unchanged; a failure only switches it off.")
+flags.DEFINE_integer("critic_ensemble_size", 0,
+                     "--q_bias: the number of critics in the checkpoint (2 for the "
+                     "HIL-SERL architecture, K for an ensemble), so the critic can be "
+                     "evaluated. 0 = 2.")
 
 
 def _sha256_of_grid(grid: dict) -> str:
@@ -197,8 +208,49 @@ class _FrankaPoseDriver:
         self.base.resetpos = self._orig_resetpos
 
 
+class _QBias:
+    """--q_bias: keeps (s_t, a_t) of a ruler trial and, at its end, evaluates every critic on them in fixed-size
+    chunks (one compiled shape) -> one record of utils/q_bias.py. Uses no random numbers (no dropout), so the trial
+    itself is unchanged. Any error switches it off for the rest of the run, with one message."""
+    CHUNK = 64
+
+    def __init__(self, discount):
+        self.discount = float(discount)
+        self.on = True
+        self.obs, self.act = [], []
+        self._fwd = None
+
+    def add(self, obs, action):
+        if self.on:
+            self.obs.append(jax.tree_util.tree_map(np.array, obs))   # a copy: wrappers may reuse buffers
+            self.act.append(np.array(action))
+
+    def finish(self, agent, success):
+        obs, act = self.obs, self.act
+        self.obs, self.act = [], []
+        if not self.on or not obs:
+            return None
+        try:
+            if self._fwd is None:
+                self._fwd = jax.jit(lambda ag, o, a: ag.forward_critic(o, a, None, train=False))
+            qs = []
+            for i in range(0, len(obs), self.CHUNK):
+                o, a = obs[i:i + self.CHUNK], act[i:i + self.CHUNK]
+                m = len(o)
+                o = o + [o[-1]] * (self.CHUNK - m)
+                a = a + [a[-1]] * (self.CHUNK - m)
+                ob = jax.tree_util.tree_map(lambda *xs: np.stack(xs), *o)
+                q = np.asarray(jax.device_get(self._fwd(agent, jax.device_put(ob), jax.device_put(np.stack(a)))))
+                qs.append(q.reshape(q.shape[0], -1)[:, :m])
+            return qbias.trial_record(np.concatenate(qs, axis=1), success, self.discount)
+        except Exception as exc:            # never let the diagnostic cost the success measurement
+            self.on = False
+            print(f"[ruler] --q_bias switched off for this run: {type(exc).__name__}: {exc}")
+            return None
+
+
 def _score_grid(agent, env, trials_spec, kind, target, driver,
-                f_sl, tau_sl, f_max, rng, tf, cstep):
+                f_sl, tau_sl, f_max, rng, tf, cstep, qb=None):
     """Run every grid trial once for the currently-restored ``agent`` and
     append each trial record to ``tf``; return (trials, rng)."""
     trials = []
@@ -220,6 +272,8 @@ def _score_grid(agent, env, trials_spec, kind, target, driver,
                 observations=jax.device_put(obs),
                 argmax=FLAGS.argmax, seed=key)
             actions = np.asarray(jax.device_get(actions))
+            if qb is not None:
+                qb.add(obs, actions)
             obs, reward, done, truncated, info = env.step(actions)
             if "intervene_action" in info:
                 intervened = True  # ruler contaminated; flagged
@@ -245,6 +299,10 @@ def _score_grid(agent, env, trials_spec, kind, target, driver,
             violation=bool(f_peak > f_max),
             intervened=intervened, pose_control=kind,
         )
+        if qb is not None:
+            qrec = qb.finish(agent, success)
+            if qrec is not None:
+                rec["q_bias"] = qrec
         trials.append(rec)
         tf.write(json.dumps(rec) + "\n")
         tf.flush()
@@ -313,6 +371,11 @@ def main(_):
         print("[ruler] agent_type = hiril")
     elif config.setup_mode in ("single-arm-fixed-gripper",
                                "dual-arm-fixed-gripper"):
+        if FLAGS.q_bias and FLAGS.critic_ensemble_size > 0:
+            # the critic is evaluated, so it needs the checkpoint's number of
+            # critics (the actor alone does not depend on it)
+            agent_kwargs = dict(agent_kwargs,
+                                critic_ensemble_size=int(FLAGS.critic_ensemble_size))
         agent = make_sac_pixel_agent(**agent_kwargs)
     elif config.setup_mode == "single-arm-learned-gripper":
         agent = make_sac_pixel_agent_hybrid_single_arm(**agent_kwargs)
@@ -389,6 +452,16 @@ def main(_):
     rng = jax.random.PRNGKey(FLAGS.seed)
     trials = []
     sr_per_checkpoint = []
+    qb = None
+    q_per_checkpoint = []
+    if FLAGS.q_bias:
+        if agent_type == "hiril":
+            print("[ruler] --q_bias: not for the HiRIL agent (distributional critic); off")
+        else:
+            qb = _QBias(config.discount)
+            print(f"[ruler] --q_bias on: critics' estimate vs discounted return "
+                  f"(gamma {config.discount:g}, "
+                  f"{FLAGS.critic_ensemble_size or 2} critics)")
 
     try:
         with open(trials_path, "w") as tf:
@@ -398,13 +471,22 @@ def main(_):
                 agent = agent.replace(state=ckpt)
                 ck_trials, rng = _score_grid(
                     agent, env, trials_spec, kind, target, driver,
-                    f_sl, tau_sl, f_max, rng, tf, cstep)
+                    f_sl, tau_sl, f_max, rng, tf, cstep, qb=qb)
                 trials.extend(ck_trials)
                 ck_sr = (float(np.mean([1.0 if t["success"] else 0.0
                                         for t in ck_trials]))
                          if ck_trials else float("nan"))
                 sr_per_checkpoint.append(
                     {"step": cstep, "sr": ck_sr, "n_trials": len(ck_trials)})
+                if qb is not None:
+                    _qs = qbias.checkpoint_summary(
+                        [t.get("q_bias") for t in ck_trials])
+                    q_per_checkpoint.append(dict(step=cstep, **_qs))
+                    _s = _qs.get("success") or {}
+                    if _s.get("normalised_bias_mean") is not None:
+                        print(f"[ruler] ckpt {cstep}: normalised bias (successful "
+                              f"trials) {_s['normalised_bias_mean']:+.3f} mean of "
+                              f"critics, {_s['normalised_bias_min']:+.3f} minimum")
     finally:
         if driver is not None:
             driver.close()
@@ -467,6 +549,10 @@ def main(_):
     )
     if ck_filter is not None:          # absent = every saved checkpoint scored
         cell["checkpoint_filter"] = ck_filter
+    if qb is not None:                 # absent = --q_bias off
+        cell["q_bias_per_checkpoint"] = q_per_checkpoint
+        cell["q_bias_critics"] = int(FLAGS.critic_ensemble_size or 2)
+        cell["q_bias_complete"] = bool(qb.on)
     with open(os.path.join(FLAGS.out, "cell.json"), "w") as f:
         json.dump(cell, f, indent=2)
     lo, hi = agg["sr_wilson95"]

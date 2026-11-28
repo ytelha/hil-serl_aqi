@@ -226,6 +226,14 @@ flags.DEFINE_float(
     "<checkpoint_path>/learner_progress.json, and the env runs without "
     "real-time pacing. 0 = the original asynchronous loop (the ratio then "
     "depends on the GPU, finding F3).")
+flags.DEFINE_integer(
+    "cta_ratio", 0,
+    "> 0: critic updates per learner step in the ONLINE loop (cta_ratio-1 "
+    "critic-only updates + 1 critic+actor update), overriding the config's "
+    "cta_ratio (2). With --utd_ratio 1 this is the number of critic gradient "
+    "updates per environment step, G of REDQ (Chen et al. 2021: G = 20, one "
+    "actor update per step). The demo warm start keeps the config's value, so "
+    "an arm's warm start does not change with it. 0 = the config's value.")
 flags.DEFINE_float("utd_timeout_s", 600.0,
                    "--utd_ratio: the actor stops waiting if the learner has "
                    "not advanced for this long (warning; no hang).")
@@ -1647,8 +1655,12 @@ def learner(rng, agent, replay_buffer, demo_buffer, aqi_cfg, wandb_logger=None):
         checkpoints.save_checkpoint(os.path.abspath(FLAGS.checkpoint_path), state, step=int(at_step),
                                     keep=10 ** 9, overwrite=True)
 
+    # --cta_ratio: critic updates per learner step in the online loop (the warm start keeps config.cta_ratio)
+    cta_online = int(FLAGS.cta_ratio) if int(FLAGS.cta_ratio) > 0 else int(config.cta_ratio)
+
     def _run_info(phase, n_online=None):
-        rec = {"online_updates": n_online}
+        rec = {"online_updates": n_online,
+               "cta_ratio": cta_online if phase == "online" else int(config.cta_ratio)}
         if utd is not None:
             r = _received()
             rec["env_received"] = int(r) if np.isfinite(r) else None
@@ -1818,13 +1830,17 @@ def learner(rng, agent, replay_buffer, demo_buffer, aqi_cfg, wandb_logger=None):
     if utd is not None:             # training begins: the actor may now wait
         utd.learner_report(0)
         print_green(f"fixed update ratio: {FLAGS.utd_ratio:g} learner steps per env step")
+    print_green(f"critic updates per learner step (online): {cta_online} "
+                f"({cta_online - 1} critic-only + 1 critic+actor)"
+                + (f"; = {cta_online * FLAGS.utd_ratio:g} critic updates per env step"
+                   if utd is not None else ""))
 
     for step in tqdm.tqdm(
         range(step, config.max_steps), dynamic_ncols=True, desc="learner"
     ):
         # run n-1 critic updates and 1 critic + actor update.
         # This makes training on GPU faster by reducing the large batch transfer time from CPU to GPU
-        for critic_step in range(config.cta_ratio - 1):
+        for critic_step in range(cta_online - 1):
             with timer.context("sample_replay_buffer"):
                 batch = next(replay_iterator)
                 demo_batch = next(demo_iterator)

@@ -113,8 +113,14 @@ Re‑run only a later stage (e.g. after all cells trained):
 | `--converge_window` | 20 | episodes in the rolling success window |
 | `--converge_min_steps` | 500 | do not converge before this many env steps |
 | `--converge_allow_assisted` | off | count operator‑assisted successes too (default: autonomous only) |
-| `--converge_mode` | `rolling` | `eval`: the autonomous fixed‑pose mini‑eval decides convergence (needs `--converge_eval_threshold > 0`; `--converge_eval_every`, `--converge_eval_consecutive`); YAML `budget.converge_mode` |
+| `--converge_mode` | `rolling` | `eval`: the autonomous fixed‑pose mini‑eval decides convergence (needs `--converge_eval_threshold > 0`; `--converge_eval_every`, `--converge_eval_consecutive`); `observe`: the same mini‑evals never stop the run, its first would‑be stop goes to `WOULD_STOP.json` (fixed budget); YAML `budget.converge_mode` |
 | `--utd_ratio` | 0 (off) | fix the learner steps per env step (actor and learner wait for each other; env without real‑time pacing); YAML `budget.utd_ratio` |
+| `--cta_ratio` | 0 (= the trainer's 2) | critic updates per learner step in the online loop (`cta_ratio − 1` critic-only + 1 critic + actor update); with `--utd_ratio 1` the critic updates per environment step (REDQ's G); the warm start keeps 2; YAML `budget.cta_ratio` or per arm (update-ratio pilot, `docs/utd_pilot.md`) |
+| `--checkpoint_env_every` | 0 (off) | checkpoints after every N environment steps (needs `--utd_ratio`), all kept, listed in `env_checkpoints.jsonl`; replaces the learner‑step checkpoints; YAML `budget.checkpoint_env_every` |
+| `--divergence_guard_every` | 0 (off) | every N learner steps the learner checks its core metrics (losses, temperature, mean Q, entropy); on NaN / inf it writes `DIVERGED.json` and exits; the runner marks the run crashed (copy in `<campaign>/diverged/`), the suites retrain it once; YAML `budget.divergence_guard_every` |
+| `--metrics_log_every` | 0 (off) | learner metrics every N steps in `learner_metrics.jsonl` (local, whatever W&B does); YAML `budget.metrics_log_every` |
+| `--eval_after_each_cell`, `--eval_prune_keep_last` | off, 0 | score each run on the ruler right after training it, then keep only its best window and its newest N checkpoints (bounds the disk); YAML `eval.after_each_cell`, `eval.prune_keep_last` |
+| `--eval_q_bias` | off | the ruler also records every critic's estimate Q(s, a) against the discounted return that followed, per trial and checkpoint (REDQ's normalised estimation bias; `serl_launcher/utils/q_bias.py`); YAML `eval.q_bias` |
 | `--log_takeover_channels` | off | log per episode which monitor channel caused each takeover and how it ended (logging only); YAML `logging.takeover_channels` |
 | `--synthetic_rotation_control` | off | the synthetic operator also corrects the tool's orientation; YAML `aqi.synthetic_rotation_control` |
 | `--synthetic_orientation_monitor` | off | the operator's monitor also watches tilt and yaw (needs rotation control); limits `--synthetic_orientation_tilt_rad` / `--synthetic_orientation_yaw_rad`, 0 = the shape's default; YAML `aqi.synthetic_orientation_*` |
@@ -150,7 +156,7 @@ analysis:
   must keep that mode.
 - **Per-arm knobs** (`ARM_KEYS` in `run_campaign.py`):
   - learner: `demo_pretrain`, `demo_pretrain_steps`,
-    `demo_pretrain_batch_size`, `learning_rate`;
+    `demo_pretrain_batch_size`, `learning_rate`, `cta_ratio`;
   - ensemble: `critic_ensemble_size`, `critic_subsample_size`,
     `per_member_targets`;
   - active gate: `trigger_terms`, `trigger_combiner`;

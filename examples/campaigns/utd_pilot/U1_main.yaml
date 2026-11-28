@@ -1,0 +1,123 @@
+# =====================================================================
+# utd_pilot/U1_main.yaml -- the update-ratio pilot (docs/utd_pilot.md)
+#
+# Question. REDQ (Chen et al. 2021) runs SAC with an ensemble of K = 10 critics whose target is the minimum over a
+# random subset of M = 2, and makes G = 20 critic updates per environment step (one actor update per step). It
+# reports that this stays stable and learns faster per environment step, while SAC's two critics over-estimate the
+# value at that ratio. Every earlier campaign of this thesis made G = 2 critic updates per environment step
+# (cta_ratio 2 at utd_ratio 1), so that claim was never tested here. This pilot tests it on the standard task.
+#
+#   arm           mode      critics  target              critic updates / env step   actor updates / env step
+#   hilserl       hilserl   2        min of both         2  (cta_ratio 2, default)   1
+#   ens           logged    10       min of random 2     2  (cta_ratio 2, default)   1
+#   ens-g20       logged    10       min of random 2     20 (cta_ratio 20)           1
+#   hilserl-g20   hilserl   2        min of both         20 (cta_ratio 20)           1
+#
+# 'logged' = HIL-SERL with the critic ensemble and nothing else (no asking, no grading), the first ensemble of the
+# ensemble-fix ablation: per-member targets, bootstrap masks p = 0.8, no warm start, learning rate 3e-4. No arm has a
+# warm start, so the arms differ only in the critics and in the critic updates per step. The G = 2 arms repeat the
+# ablation's `ens` and `hilserl` arms (same task, operators, demonstrations and ruler settings) under a fixed budget.
+#
+# Fixed budget: every run trains exactly 10 000 environment steps; a checkpoint after every 1 000 env steps, all ten
+# scored on the ruler (9 start poses) together with the critics' estimation bias (eval.q_bias). The mini-evaluation
+# only records where it would have stopped (converge_mode observe). Divergence guard on: a run whose learner losses
+# become NaN is archived (<campaign>/diverged/) and retrained once; at G = 20 a divergence is a result, and the
+# analysis counts the first attempts.
+#
+# Measures (examples/utd_pilot_analysis.py): AULC = mean ruler success over the ten checkpoints (primary); success at
+# 2 000, 4 000 and 6 000 env steps; success at B (last three checkpoints); the normalised estimation bias of the
+# critics; first-attempt divergences; wall-clock per run.
+#
+# Roster: 3 experts + 3 intermediates, careful operator, one seed: 4 arms x 6 = 24 runs, paired by operator.
+# Cost (estimate): a G = 20 run is about 7-10 times slower than a G = 2 run (the learner sets the pace at utd 1).
+#
+# Run (unattended, from a fresh clone): bash tools/run_utd_pilot_unattended.sh
+# =====================================================================
+task:
+  exp_name: sim_peg_insertion
+  peg_shape: cuboid                # the standard task of the ensemble-fix ablation
+  rpy_box: [0.1, 0.1, 0.4]         # orientation box, as in every new-stack run
+operators:
+  expert: 3
+  intermediate: 3
+  novice: 0
+  jitter: 0.15
+  sample_seed: 0                   # the ablation's roster
+demos:
+  per_operator: 6
+  filtered: true
+  max_attempts: 300
+methods:                           # run order = report order: the fast G = 2 arms first
+  - hilserl
+  - ens
+  - ens-g20
+  - hilserl-g20
+arms:
+  ens:          {mode: logged, critic_ensemble_size: 10, critic_subsample_size: 2}
+  ens-g20:      {mode: logged, critic_ensemble_size: 10, critic_subsample_size: 2, cta_ratio: 20}
+  hilserl-g20:  {mode: hilserl, cta_ratio: 20}
+replicates:
+  seeds: 1
+  seed_base: 0
+budget:
+  mode: steps
+  steps_cap: 10000                 # the fixed budget B: every run trains exactly this many environment steps
+  minutes_per_cell: 960            # wall-clock safety cap only (anti-hang); a G = 20 run takes several hours
+  converge_success: 0.9
+  converge_window: 20
+  converge_min_steps: 3000
+  converge_eval_threshold: 0.6
+  converge_eval_max_steps: 300
+  converge_eval_poses:
+    - "-0.016,0.000"
+    - "-0.008,0.000"
+    - "0.000,0.000"
+    - "0.008,0.000"
+    - "0.016,0.000"
+  converge_mode: observe           # the mini-eval runs every 2 000 steps, logs its would-be stop, never stops
+  converge_eval_every: 2000
+  converge_eval_consecutive: 2
+  utd_ratio: 1                     # one learner step (= one actor update) per env step, every arm
+  total_hours: 0
+  learner_max_steps: 1000000
+  buffer_period: 0
+  checkpoint_keep: 8               # unused: environment-step checkpoints are all kept
+  checkpoint_env_every: 1000       # checkpoints after every 1 000 environment steps, every arm alike
+  divergence_guard_every: 100      # NaN / inf in the learner -> DIVERGED.json, archived, the run is retrained once
+  metrics_log_every: 100           # learner metrics (losses, predicted Q, cta_ratio) in learner_metrics.jsonl
+  demo_pretrain: false             # no warm start in any arm
+  demo_pretrain_steps: 0
+  demo_pretrain_batch_size: 0
+  learning_rate: 0                 # 0 = the built-in 3e-4
+aqi:
+  synthetic_intervention_mode: signal
+  synthetic_inconsistent: false    # careful operator
+  synthetic_rotation_control: true
+  synthetic_orientation_monitor: true
+  synthetic_orientation_tilt_rad: 0.384    # the cuboid's stage-0 limits, as in the ensemble-fix ablation
+  synthetic_orientation_yaw_rad: 0.1396
+  per_member_targets: true                 # as in the ablation (inert for hilserl)
+eval:
+  dx_mm: [-16, -12, -8, -4, 0, 4, 8, 12, 16]
+  yaw:   [0.0]
+  reps: 1
+  max_steps: 300
+  last_k: 5
+  select: best_window
+  window_k: 3
+  skip_pretrain: true              # no warm-start checkpoints exist (no warm start)
+  newest: 0                        # every kept checkpoint is scored: the ten environment-step checkpoints
+  after_each_cell: true            # score each run right after training it ...
+  prune_keep_last: 3               # ... then keep its best window and its last three checkpoints (disk)
+  q_bias: true                     # the critics' estimate against the return that followed, per checkpoint
+gpu:
+  jax_platform: cuda
+  mem_learner: 0.6
+  mem_actor: 0.2
+logging:
+  wandb: "online"                  # the driver falls back to offline when no key is set
+  takeover_channels: true
+  wandb_tags: [utd_pilot, U1_main]
+analysis:
+  baseline: hilserl
+  plots: true
