@@ -2374,10 +2374,22 @@ def cmd_utd_all(args):
     if rates:
         st.decisions["speed"] = ", ".join(f"{a} {r:,.0f} env steps/h" for a, r in sorted(rates.items())) + (
             f"; U1_main about {hours:.0f} h of training" if hours else "")
+    # the one gate: if no smoke run finished, or a finished one did not make the configured critic updates per learner
+    # step, the main campaign would compare equal arms for days; it is not run (everything else only warns)
+    gate = [c for c, ok_, _d in checks if not ok_ and c.startswith(("learner reports the critic updates",
+                                                                    "every run finished"))]
+    cta_ok = next(ok_ for c, ok_, _d in checks if c.startswith("learner reports the critic updates"))
     if bad:
-        st.warnings.append("smoke: " + "; ".join(bad) + " (U0_smoke/SMOKE.md); the main campaign runs anyway")
+        st.warnings.append("smoke: " + "; ".join(bad) + " (U0_smoke/SMOKE.md)"
+                           + ("" if not cta_ok else "; the main campaign runs anyway"))
     # ---- 2. the main campaign
-    campaign("U1_main", "main: 4 arms x 6 operators, fixed budget 10 000 steps")
+    if not cta_ok:
+        st.decisions["U1_main"] = ("NOT RUN: in the smoke no run finished, or a finished run did not make the "
+                                   "configured critic updates per learner step (U0_smoke/SMOKE.md); the main "
+                                   "campaign would compare equal arms. Needs a person: " + "; ".join(gate))
+        st.warnings.append("U1_main not run: the smoke's critic-update check failed")
+    else:
+        campaign("U1_main", "main: 4 arms x 6 operators, fixed budget 10 000 steps")
     # ---- 3. analysis
     _step(st, "utd report", cmd_utd_report, _ns(args))
     _step(st, "report", cmd_report, _ns(args, names=[]))
