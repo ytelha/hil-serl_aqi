@@ -221,6 +221,7 @@ def apply_config(args, cfg: dict, explicit) -> dict:
     setk("converge_eval_every", bud.get("converge_eval_every"))
     setk("converge_eval_consecutive", bud.get("converge_eval_consecutive"))
     setk("utd_ratio", bud.get("utd_ratio"))
+    setk("cta_ratio", bud.get("cta_ratio"))         # critic updates per learner step (update-ratio pilot)
     if bud.get("converge_eval_poses") is not None and "converge_eval_poses" not in explicit:
         v = bud["converge_eval_poses"]
         args.converge_eval_poses = (";".join(str(x) for x in v)
@@ -258,6 +259,8 @@ def apply_config(args, cfg: dict, explicit) -> dict:
         args.eval_skip_pretrain = _to_bool(ev["skip_pretrain"])
     setk("eval_stride", ev.get("stride"))
     setk("eval_newest", ev.get("newest"))
+    if ev.get("q_bias") is not None and "eval_q_bias" not in explicit:
+        args.eval_q_bias = _to_bool(ev["q_bias"])
 
     gpu = cfg.get("gpu") or {}
     setk("jax_platform", gpu.get("jax_platform"))
@@ -1142,6 +1145,8 @@ ARM_KEYS = {
     # learner optimisation / warm start
     "demo_pretrain": _to_bool, "demo_pretrain_steps": int,
     "demo_pretrain_batch_size": int, "learning_rate": float,
+    # critic updates per learner step in the online loop (train_aqi_rlpd --cta_ratio; 0 = the config's 2)
+    "cta_ratio": int,
     # critic ensemble (inert for hilserl/e2hil)
     "critic_ensemble_size": int, "critic_subsample_size": int,
     "per_member_targets": _to_bool,
@@ -1480,7 +1485,19 @@ def _learner_cmd(args, ckpt: Path, demo_path: Path, method: str, seed: int,
         ["--utd_ratio", str(args.utd_ratio)]
         if float(getattr(args, "utd_ratio", 0.0) or 0.0) > 0.0 else []) + (
         ["--learning_rate", str(lr)] if lr and lr > 0 else []
-    ) + _run_guard_flags(args) + _arm_flag(args, method) + _aqi_flags(args, method) + _wandb_flags(args)
+    ) + _cta_flags(args, method) + _run_guard_flags(args) + _arm_flag(args, method) + _aqi_flags(args, method) \
+        + _wandb_flags(args)
+
+
+def _cta_ratio(args, method):
+    """Critic updates per learner step of an arm (0 = the trainer's config value, 2)."""
+    return int(_arm_val(args, method, "cta_ratio", getattr(args, "cta_ratio", 0) or 0) or 0)
+
+
+def _cta_flags(args, method):
+    """--cta_ratio N only when set (> 0), so every earlier config keeps byte-identical commands."""
+    c = _cta_ratio(args, method)
+    return ["--cta_ratio", str(c)] if c > 0 else []
 
 
 def _run_guard_flags(args):
@@ -1834,6 +1851,20 @@ def _ruler_filter_flags(args, method):
             + (["--select_newest", str(n)] if n else []))
 
 
+def _q_bias_flags(args, method):
+    """eval.q_bias: the ruler also records the critics' estimate against the return that followed (REDQ's bias;
+    serl_launcher/utils/q_bias.py). The ruler rebuilds the agent with the checkpoint's number of critics: 2 for
+    the HIL-SERL architecture (hilserl, e2hil), else the arm's ensemble size. Not for pipeline arms."""
+    if not getattr(args, "eval_q_bias", False) or _arm_mode(args, method) in PIPELINES:
+        return []
+    if _arm_mode(args, method) in ("hilserl", "e2hil"):
+        k = 2
+    else:
+        k = _arm_val(args, method, "critic_ensemble_size", getattr(args, "critic_ensemble_size", None))
+        k = int(k) if k else 10          # AQIConfig.critic_ensemble_size, the trainer's default
+    return ["--q_bias", "--critic_ensemble_size", str(k)]
+
+
 def _ruler_settings(args):
     """The campaign-wide ruler shortening as configured; None when off."""
     sp = bool(getattr(args, "eval_skip_pretrain", False))
@@ -1894,6 +1925,7 @@ def eval_cell(args, campaign: Path, cell: Cell):
         # (saved late at convergence) pre-empt the sweep.
         pyargs.append("--noprefer_certified")
     pyargs += _ruler_filter_flags(args, cell.method)
+    pyargs += _q_bias_flags(args, cell.method)
     if args.dry_run:
         _yellow("[eval] DRY: python " + " ".join(pyargs))
         return True
@@ -2831,6 +2863,10 @@ def build_arg_parser():
                    help="> 0: fixed learner steps per env step (actor and learner "
                         "wait for each other; env without real-time pacing). "
                         "0 = the original asynchronous loop. YAML: budget.utd_ratio.")
+    p.add_argument("--cta_ratio", type=int, default=0,
+                   help="> 0: critic updates per learner step in the online loop (cta_ratio-1 critic-only + 1 "
+                        "critic+actor update); with --utd_ratio 1 the critic updates per env step. 0 = the "
+                        "trainer's config value (2). YAML: budget.cta_ratio or per arm.")
     p.add_argument("--log_takeover_channels", action="store_true", default=False,
                    help="log the monitor channel behind each takeover and how it "
                         "ended, per episode (logging only). YAML: "
@@ -2955,6 +2991,9 @@ def build_arg_parser():
                         "(0 = no limit; YAML budget.checkpoint_keep_until).")
     # fixed-budget protocol (extension study, phase 3; serl_launcher/utils/run_guard.py): passed to the learner only
     # when > 0, so every earlier config keeps byte-identical commands
+    p.add_argument("--eval_q_bias", action="store_true", default=False,
+                   help="the ruler also records the critics' estimate Q(s, a) against the discounted return "
+                        "that followed, per trial and checkpoint (REDQ's estimation bias; YAML eval.q_bias)")
     p.add_argument("--eval_after_each_cell", action="store_true", default=False,
                    help="score each run on the ruler right after training it (YAML eval.after_each_cell); with "
                         "--eval_prune_keep_last N then keep only its best window and newest N checkpoints")
@@ -3209,6 +3248,8 @@ def main(argv=None):
                          "> 0 and --converge_eval_consecutive >= 1.")
     if args.utd_ratio < 0:
         raise SystemExit("[config] --utd_ratio must be >= 0 (0 = off).")
+    if int(getattr(args, "cta_ratio", 0) or 0) < 0:
+        raise SystemExit("[config] --cta_ratio must be >= 0 (0 = the trainer's config value).")
     if int(getattr(args, "checkpoint_env_every", 0) or 0) > 0 and args.utd_ratio <= 0:
         raise SystemExit("[config] budget.checkpoint_env_every needs a fixed update "
                          "ratio (budget.utd_ratio > 0).")

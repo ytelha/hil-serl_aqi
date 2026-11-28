@@ -157,6 +157,16 @@ SUITES = {
                "tests/test_campaign_switches.py", "tests/test_update_ratio.py", "tests/test_ruler_select.py",
                "tests/test_synthetic_suite.py"],
         ref_arms=("hilserl", "keepall"), ruler_check=False, gb_per_cell=1.0, sweep_shapes="hex"),
+    # the update-ratio pilot (docs/utd_pilot.md): HIL-SERL's two critics against the critic ensemble at 2 and at 20
+    # critic updates per environment step (REDQ's claim), standard cuboid task, careful operator, fixed budget
+    "utd": dict(
+        configs=HERE / "campaigns" / "utd_pilot", root=REPO / "runs" / "utd_pilot",
+        groups={"smoke": ["U0_smoke"], "main": ["U1_main"], "audit": []},
+        order=["U0_smoke", "U1_main"],
+        tests=["tests/test_utd_pilot.py", "tests/test_run_guard.py", "tests/test_phase3.py",
+               "tests/test_update_ratio.py", "tests/test_campaign_switches.py", "tests/test_ruler_select.py",
+               "tests/test_synthetic_suite.py"],
+        ref_arms=("hilserl", "ens"), ruler_check=False, gb_per_cell=1.0),
 }
 SUITE = "synthetic_suite"
 
@@ -396,7 +406,7 @@ def cmd_check(args):
     if SUITE == "extension":        # one campaign at a time: scored checkpoints are pruned after each campaign
         per = float(SUITES[SUITE].get("gb_per_cell", GB_PER_CELL))
         need = round(max(planned_cells(n) for n in ORDER) * per + DISK_MARGIN_GB, 1)
-    elif SUITE == "phase3":         # each run is pruned right after it is scored (eval.prune_keep_last)
+    elif SUITE in ("phase3", "utd"):   # each run is pruned right after it is scored (eval.prune_keep_last)
         need = disk_needed_gb()
     else:
         need = disk_needed_gb() if SUITE in ("study", "final") else 50
@@ -1451,6 +1461,8 @@ def cmd_all(args):
         return cmd_extension_all(args)
     if SUITE == "phase3":               # its own flow: probe, smoke, main campaign, careful twin (never pushes)
         return cmd_phase3_all(args)
+    if SUITE == "utd":                  # its own flow: smoke, main campaign, the pilot's report (never pushes)
+        return cmd_utd_all(args)
     root = Path(args.root)
     root.mkdir(parents=True, exist_ok=True)
     st = RunStatus(root)
@@ -1558,7 +1570,7 @@ PILOT_RULE = {"budget_env_steps": 8000,           # keepall with the careful int
               "fallback_final_min": 0.50, "fallback_cap": 40000,  # none: hardest one still >= 50 %, cap 40 000
               "budget_target": 0.50,              # budget B: where keepall-intermediate is closest to 50 %
               "budgets": list(range(2000, 20001, 2000))}
-PRUNE_ROOTS = ("final_twins", "extension", "phase3")   # runs/<name>: the only default roots whose checkpoints are pruned
+PRUNE_ROOTS = ("final_twins", "extension", "phase3", "utd_pilot")   # runs/<name>: the only default roots whose checkpoints are pruned
 PRUNE_MARKER = ".prune_scored_ok"                 # any other root needs this file to allow pruning
 
 
@@ -2218,6 +2230,165 @@ def cmd_phase3_all(args):
     return 1 if st.warnings else 0
 
 
+# ===================================================================== the update-ratio pilot (suite "utd")
+UTD_G20 = ("ens-g20", "hilserl-g20")            # the arms with 20 critic updates per learner step
+UTD_KEEP_LAST = 3                               # checkpoints kept after scoring (success at B)
+
+
+def utd_expected_cta(arm):
+    return 20 if arm in UTD_G20 else 2
+
+
+def utd_smoke_checks(camp):
+    """[(check, ok, detail)] of the pilot's smoke, and {arm: env steps per hour} measured in it."""
+    camp = Path(camp)
+    ck = camp / "checkpoints"
+    cells = sorted(d.name for d in ck.iterdir() if d.is_dir()) if ck.exists() else []
+    done = [c for c in cells if (ck / c / ".done").exists()]
+    out = [("every run finished", len(done) == planned_cells(camp.name) and len(done) > 0,
+            f"{len(done)} of {planned_cells(camp.name)}")]
+    scored = [c for c in done if (camp / "eval_runs" / c / "cell.json").exists()]
+    out.append(("every run scored on the ruler", len(scored) == len(done) and len(done) > 0, f"{len(scored)}"))
+    env_ok = [c for c in done if (lambda rows: bool(rows) and rows[-1].get("final") and len(rows) >= 2)(
+        _jsonl(ck / c / "env_checkpoints.jsonl"))]
+    out.append(("environment-step checkpoints with a final one", len(env_ok) == len(done) and len(done) > 0,
+                f"{len(env_ok)} of {len(done)}"))
+    cta_bad, ratio_bad, speed = [], [], {}
+    for c in done:
+        arm = c.split("_")[0]
+        rows = [r for r in _jsonl(ck / c / "learner_metrics.jsonl") if r.get("phase") == "online"]
+        got = rows[-1].get("cta_ratio") if rows else None
+        if got != utd_expected_cta(arm):
+            cta_bad.append(f"{c}: {got} (expected {utd_expected_cta(arm)})")
+        if rows:
+            n, e = rows[-1].get("online_updates"), rows[-1].get("env_received")
+            if not (isinstance(n, (int, float)) and isinstance(e, (int, float)) and e > 0 and 0.85 <= n / e <= 1.15):
+                ratio_bad.append(f"{c}: {n} learner steps for {e} env steps")
+            t0, t1 = rows[0].get("t"), rows[-1].get("t")
+            e0 = rows[0].get("env_received")
+            if (isinstance(t0, (int, float)) and isinstance(t1, (int, float)) and t1 > t0
+                    and isinstance(e0, (int, float)) and isinstance(e, (int, float)) and e > e0):
+                speed.setdefault(arm, []).append((e - e0) / ((t1 - t0) / 3600.0))
+    out.append(("learner reports the critic updates per learner step (2, or 20 in the g20 arms)", not cta_bad and
+                bool(done), "; ".join(cta_bad) or "all as configured"))
+    out.append(("one learner step per env step held", not ratio_bad and bool(done), "; ".join(ratio_bad) or "yes"))
+    qb_bad = []
+    for c in scored:
+        cj = json.loads((camp / "eval_runs" / c / "cell.json").read_text(encoding="utf-8"))
+        rows = cj.get("q_bias_per_checkpoint") or []
+        if not rows or not cj.get("q_bias_complete") or not any((r.get("all") or {}).get("steps") for r in rows):
+            qb_bad.append(c)
+    out.append(("critics' bias recorded on the ruler (2 and 10 critics)", not qb_bad and bool(scored),
+                ", ".join(qb_bad) or f"{len(scored)} runs"))
+    div = sorted(p_.name for p_ in (camp / "diverged").glob("*.json")) if (camp / "diverged").exists() else []
+    out.append(("no divergence", not div, ", ".join(div) or "none"))
+    rates = {a: sum(v) / len(v) for a, v in speed.items() if v}
+    return out, rates
+
+
+def utd_duration(rates, name="U1_main", parallel=1):
+    """Hours the main campaign needs at the smoke's training speeds (ruler time not included), or None."""
+    cfg = load_yaml(config_path(name))
+    steps = int((cfg.get("budget") or {}).get("steps_cap", 0) or 0)
+    ops = sum(int(v or 0) for k, v in (cfg.get("operators") or {}).items() if k in ("expert", "intermediate", "novice"))
+    seeds = int((cfg.get("replicates") or {}).get("seeds", 1) or 1)
+    hours = 0.0
+    for arm in cfg.get("methods") or []:
+        r = rates.get(arm)
+        if not r:
+            return None
+        hours += ops * seeds * steps / r
+    return hours / max(1, int(parallel))
+
+
+def cmd_utd_report(args):
+    """examples/utd_pilot_analysis.py on the pilot's root -> <results>/UTD_REPORT.md (+ csv, json)."""
+    out = Path(getattr(args, "results", None) or default_results(Path(args.root)))
+    return sh([sys.executable, str(HERE / "utd_pilot_analysis.py"), "--root", str(args.root), "--out", str(out)],
+              log=Path(args.root) / "utd_report.log", sim_env=False)
+
+
+def cmd_utd_all(args):
+    """The update-ratio pilot in one go, unattended: check; stage 0 (tests; the cuboid's orientation limits are in the
+    configs); the smoke U0_smoke (every new code path once, and the training speed of each arm); the main campaign
+    U1_main; the pilot's analysis, report, plots. A run that crashed or diverged is retrained once (the first attempt
+    of a diverged run is archived and counted by the analysis); scored checkpoints are pruned to the best window and
+    the last three. Never stops, never pushes."""
+    root = Path(args.root)
+    root.mkdir(parents=True, exist_ok=True)
+    st = RunStatus(root)
+    st.decisions["mode"] = "unattended: no step waits for a person; failures are recorded and the run goes on"
+    stop = threading.Event()
+
+    def beat():
+        while not stop.wait(max(0.1, float(getattr(args, "push_every_h", 6.0))) * 3600.0):
+            _refresh(args, st, False)
+
+    threading.Thread(target=beat, daemon=True).start()
+    _step(st, "check", cmd_check, _ns(args))
+    mode = getattr(args, "wandb", None) or ("online" if wandb_logged_in() else "offline")
+    st.decisions["W&B"] = mode
+    st.decisions["task"] = ("standard cuboid task, careful operator, 3 experts + 3 intermediates, one seed; "
+                            "HIL-SERL's 2 critics and the 10-critic ensemble at 2 and 20 critic updates per env step")
+    st.decisions["stage 0"] = "tests only: the cuboid's orientation limits are written in the configs (ablation's)"
+    _step(st, "stage0", cmd_stage0, _ns(args, skip_tests=False, skip_operator_test=True, skip_sweep=True,
+                                       episodes=30, sweep_episodes=10))
+    _refresh(args, st, False)
+    par = max(1, int(getattr(args, "parallel", 1) or 1))
+    st.decisions["side by side"] = f"{par} run(s) at a time"
+    run_kw = dict(wandb=mode, dry=False, keep_going=True, without_active=True, allow_orig=False, score_as_is=True,
+                  port_base=int(getattr(args, "port_base", 6300)))
+
+    def campaign(name, note):
+        _step(st, f"run {name}", cmd_run, _ns(args, names=[name], parallel=par, extra=[], default_limits=True,
+                                              **run_kw), note=note)
+        crashed = crashed_cells(root / name)
+        if crashed:
+            st.decisions[f"retry {name}"] = (f"{len(crashed)} crashed or diverged run(s) retrained once from scratch "
+                                             f"(diverged first attempts are archived in {name}/diverged/ and counted): "
+                                             f"{', '.join(crashed)}")
+            _step(st, f"retry {name}", cmd_run, _ns(args, names=[name], parallel=par, extra=[], default_limits=True,
+                                                    **run_kw))
+            left = crashed_cells(root / name)
+            if left:
+                st.warnings.append(f"{name}: still crashed or diverged after one retry: {', '.join(left)}")
+        if prunable_root(root):
+            _n, _d, freed = prune_campaign(root / name, keep_last=UTD_KEEP_LAST)
+            if _d:
+                st.decisions[f"prune {name}"] = f"{_d} scored checkpoints deleted, {freed / 2 ** 30:.1f} GB freed"
+        _refresh(args, st, False)
+
+    # ---- 1. smoke: every new code path once, and the speed of each arm
+    campaign("U0_smoke", "smoke: the four arms once, 1 500 steps")
+    checks, rates = utd_smoke_checks(root / "U0_smoke")
+    hours = utd_duration(rates, parallel=par)
+    (root / "U0_smoke" / "SMOKE.md").write_text(
+        "# Smoke test (update-ratio pilot)\n\n| check | ok | detail |\n|---|---|---|\n"
+        + "".join(f"| {c} | {'yes' if ok_ else 'NO'} | {d} |\n" for c, ok_, d in checks)
+        + "\n## Training speed (env steps per hour, smoke)\n\n"
+        + "".join(f"- {a}: {r:,.0f}\n" for a, r in sorted(rates.items()))
+        + (f"\nThe main campaign needs about {hours:.0f} h of training ({par} side by side), plus the ruler.\n"
+           if hours else ""), encoding="utf-8")
+    bad = [c for c, ok_, _d in checks if not ok_]
+    st.decisions["smoke"] = "all checks passed" if not bad else "failed checks: " + "; ".join(bad)
+    if rates:
+        st.decisions["speed"] = ", ".join(f"{a} {r:,.0f} env steps/h" for a, r in sorted(rates.items())) + (
+            f"; U1_main about {hours:.0f} h of training" if hours else "")
+    if bad:
+        st.warnings.append("smoke: " + "; ".join(bad) + " (U0_smoke/SMOKE.md); the main campaign runs anyway")
+    # ---- 2. the main campaign
+    campaign("U1_main", "main: 4 arms x 6 operators, fixed budget 10 000 steps")
+    # ---- 3. analysis
+    _step(st, "utd report", cmd_utd_report, _ns(args))
+    _step(st, "report", cmd_report, _ns(args, names=[]))
+    _step(st, "plots", cmd_plots, _ns(args, names=[]))
+    stop.set()
+    st.state = "finished" + (" with warnings" if st.warnings else "")
+    _refresh(args, st, False)
+    print(f"\n[all] {st.state}; see {root / 'RUN_STATUS.md'} and the results folder", flush=True)
+    return 1 if st.warnings else 0
+
+
 # ===================================================================== main
 def build_parser():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -2275,6 +2446,8 @@ def build_parser():
     sc.add_argument("--episodes", type=int, default=SCREEN_EPISODES)
     sub.add_parser("decide", help="extension: the main-study task from the pilots (rule fixed in PILOT_RULE)")
     sub.add_parser("phase3report", help="phase3: per-run measures and the fixed contrasts (examples/phase3_analysis.py)")
+    sub.add_parser("utdreport", help="utd: the update-ratio pilot's measures and contrasts "
+                                     "(examples/utd_pilot_analysis.py)")
     pr = sub.add_parser("prune", help="delete checkpoints that scored runs no longer need (runs/final_twins, "
                                       "runs/extension, or a root with .prune_scored_ok)")
     pr.add_argument("names", nargs="*", help="settings or groups; default all")
@@ -2292,7 +2465,7 @@ def main(argv=None):
     rc = {"check": cmd_check, "stage0": cmd_stage0, "plan": cmd_plan, "run": cmd_run, "audit": cmd_audit,
           "report": cmd_report, "plots": cmd_plots, "rulercheck": cmd_rulercheck, "export": cmd_export,
           "all": cmd_all, "screen": cmd_screen, "decide": cmd_decide, "prune": cmd_prune,
-          "phase3report": cmd_phase3_report}[args.cmd](args)
+          "phase3report": cmd_phase3_report, "utdreport": cmd_utd_report}[args.cmd](args)
     if args.cmd in ("check", "stage0", "run", "audit", "report", "plots", "rulercheck", "screen",
                     "decide") and auto_export(args):
         export_results(args)
