@@ -257,12 +257,23 @@ def _score_grid(agent, env, trials_spec, kind, target, driver,
     for i, spec in enumerate(trials_spec):
         dx_m = spec["dx_mm"] / 1000.0
         dyaw = spec["dyaw_rad"]
+        # reset_seed (examples/sampled_ruler.py): start where a training episode
+        # would, from the env's own randomised reset drawn with this seed, so
+        # every policy meets the identical starts. Absent = the fixed grid pose.
+        seeded = spec.get("reset_seed") is not None
+        if seeded and kind != "hook":
+            raise SystemExit("[ruler] a trial with reset_seed needs the sim "
+                             "env's pose hook (set_eval_reset_pose)")
         if kind == "hook":
-            target.set_eval_reset_pose(dx_m, dyaw)
+            if seeded:
+                target.set_eval_reset_pose(None, None)
+            else:
+                target.set_eval_reset_pose(dx_m, dyaw)
         elif kind == "franka":
             driver.apply(dx_m, dyaw)
 
-        obs, _ = env.reset()
+        obs, _ = (env.reset(seed=int(spec["reset_seed"])) if seeded
+                  else env.reset())
         done, steps, intervened = False, 0, False
         f_peak, tau_peak, f_sum = 0.0, 0.0, 0.0
         reward = 0.0
@@ -299,6 +310,9 @@ def _score_grid(agent, env, trials_spec, kind, target, driver,
             violation=bool(f_peak > f_max),
             intervened=intervened, pose_control=kind,
         )
+        if seeded:
+            rec["reset_seed"] = int(spec["reset_seed"])
+            rec["dy_mm"] = spec.get("dy_mm")
         if qb is not None:
             qrec = qb.finish(agent, success)
             if qrec is not None:
