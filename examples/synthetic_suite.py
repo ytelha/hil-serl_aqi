@@ -1151,8 +1151,9 @@ def _skip_dir(name):
 def export_tree(src, dst, with_steps=False):
     """Mirror `src` into `dst` without the heavy files: checkpoints, demonstrations, W&B folders, per-step logs
     (steps.jsonl, unless with_steps) and anything over EXPORT_MAX_BYTES; logs are compacted. The layout stays the
-    same, so report / plots / audit run on the exported folder. Copies only what changed. Returns
-    (files written, bytes kept, [(skipped path, bytes)])."""
+    same, so report / plots / audit run on the exported folder. Copies only what changed, and removes a failure
+    marker (.crashed, DIVERGED.json) that `src` no longer has (a retried run), so it cannot outlive its attempt.
+    Returns (files written, bytes kept, [(skipped path, bytes)])."""
     src, dst = Path(src), Path(dst)
     written, kept, skipped = 0, 0, []
     for dirpath, dirnames, filenames in os.walk(src):
@@ -1163,6 +1164,9 @@ def export_tree(src, dst, with_steps=False):
                 p = Path(dirpath) / d
                 size = sum(f.stat().st_size for f in p.rglob("*") if f.is_file())
                 skipped.append((str(rel / d) + "/", size))
+        for fn in (".crashed", "DIVERGED.json"):
+            if fn not in filenames and (dst / rel / fn).is_file():
+                (dst / rel / fn).unlink()
         for fn in filenames:
             s = Path(dirpath) / fn
             t = dst / rel / fn
