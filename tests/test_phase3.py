@@ -214,6 +214,63 @@ def test_analysis_on_fixture():
         assert (out / "phase3_runs.csv").exists() and (out / "phase3_contrasts.json").exists()
 
 
+def test_one_grid_retries_and_direction():
+    """A run with the budget's checkpoint AND a final one counts its end once; a finished retry is valid even with the
+    first attempt's DIVERGED.json next to it (an exported folder); fewer operator steps are 'better'."""
+    assert pa.common_grid([(18000, 0.9, False), (20000, 1.0, False), (20203, 1.0, True)])[-1] == (20000, 1.0, False)
+    late = [(2000, 0.0, False), (18000, 0.9, False), (19952, 1.0, True)]
+    assert pa.common_grid(late) == late                              # no checkpoint at the budget: the final one stays
+    assert pa.common_grid(late, 20000) == late
+    far = [(2000, 0.0, False), (20000, 1.0, False), (21186, 1.0, True)]     # final one over half a grid step later
+    assert pa.common_grid(far, 20000) == far[:2]
+    with tempfile.TemporaryDirectory() as d:
+        root = Path(d)
+        x1 = root / "X1_careless"
+        _write_run(x1, "bc_exp00_s0", [0.0] * 9 + [1.0], would_stop=5000)
+        ck, ev = x1 / "checkpoints" / "bc_exp00_s0", x1 / "eval_runs" / "bc_exp00_s0"
+        rows = [json.loads(x) for x in (ck / "env_checkpoints.jsonl").read_text().splitlines()]
+        rows[-1].update(env_steps=20000, learner_step=24999, final=False)
+        rows.append({"learner_step": 25203, "online_updates": 20203, "env_steps": 20203, "final": True})
+        (ck / "env_checkpoints.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+        cell = json.loads((ev / "cell.json").read_text())
+        cell["sr_per_checkpoint"][-1]["step"] = 24999
+        cell["sr_per_checkpoint"].append({"step": 25203, "sr": 1.0})
+        (ev / "cell.json").write_text(json.dumps(cell))
+        (ck / "DIVERGED.json").write_text('{"step": 100}')           # the first attempt's, kept by the export
+        (ck / ".crashed").write_text('{"reason": "diverged"}')
+        r = pa.read_run(x1, "bc_exp00_s0")
+        assert r["valid"] and len(r["curve"]) == 10 and abs(r["AULC"] - 0.1) < 1e-9
+        assert abs(r["success_at_B"] - 1 / 3) < 1e-9                  # 16 000, 18 000 and 20 000, not 20 000 twice
+        (ck / ".done").unlink()
+        assert pa.read_run(x1, "bc_exp00_s0")["why_not"] == "diverged"
+    base = {"campaign": "X1_careless", "valid": True, "seed": 0}
+    runs = [dict(base, arm=a, operator=o, op_steps_to_stop=v, AULC=v / 1e4)
+            for o in ("exp00", "exp01") for a, v in (("asks-15", 3000), ("random-15", 2000))]
+    spec = [("X1_careless", "asks-15"), ("X1_careless", "random-15")]
+    assert (pa.contrast(runs, "diff", spec, "op_steps_to_stop")["better"],
+            pa.contrast(runs, "diff", spec, "op_steps_to_stop")["worse"]) == (0, 2)      # more steps: worse
+    assert pa.contrast(runs, "diff", spec, "op_steps_to_stop")["mean_diff"] == 1000
+    assert pa.contrast(runs, "diff", spec, "AULC")["better"] == 2
+
+
+def test_export_drops_stale_failure_markers():
+    ss.configure("phase3")
+    with tempfile.TemporaryDirectory() as d:
+        src, dst = Path(d) / "runs", Path(d) / "results"
+        ck = src / "X1_careless" / "logs_like" / "bc_exp00_s0"
+        ck.mkdir(parents=True)
+        (ck / ".crashed").write_text("{}")
+        (ck / "DIVERGED.json").write_text("{}")
+        ss.export_tree(src, dst)
+        out = dst / "X1_careless" / "logs_like" / "bc_exp00_s0"
+        assert (out / ".crashed").exists() and (out / "DIVERGED.json").exists()
+        (ck / ".crashed").unlink()                                    # the retry starts: the markers are gone
+        (ck / "DIVERGED.json").unlink()
+        (ck / ".done").write_text("{}")
+        ss.export_tree(src, dst)
+        assert not (out / ".crashed").exists() and not (out / "DIVERGED.json").exists() and (out / ".done").exists()
+
+
 # ---------------------------------------------------------------------------- suite and runner helpers
 def test_copy_inputs_checks_hashes():
     ss.configure("phase3")

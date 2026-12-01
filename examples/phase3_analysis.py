@@ -3,8 +3,10 @@
     python examples/phase3_analysis.py --root runs/phase3 --out results/phase3
 
 Reads the raw run folders only (no JAX). Per run:
-  AULC             mean ruler success over all environment-step checkpoints (2 000 ... 20 000): the primary measure,
-                   since experts and intermediates reach the ceiling early (the roster has no novices)
+  AULC             mean ruler success over the ten environment-step checkpoints (2 000 ... 20 000): the primary
+                   measure, since experts and intermediates reach the ceiling early (the roster has no novices). One
+                   grid for every run: a run whose updates passed the budget has the budget's checkpoint AND a final
+                   one a few hundred updates later; the final one is then left out, so no run's end counts twice
   success at 8k    ruler success at the 8 000-step checkpoint (comparable with phase 1's "after 8 000 steps")
   success at B     mean ruler success of the last three environment-step checkpoints (16 000, 18 000 and the final
                    one at the budget B = 20 000): 3 x 9 = 27 trials
@@ -15,8 +17,9 @@ Reads the raw run folders only (no JAX). Per run:
   E2HiL keep       mean keep fraction of robot, demonstration, careful-takeover and careless-takeover states
                    (learner_metrics.jsonl), E2HiL arms only
 Contrasts are paired by operator and seed; exact two-sided sign and Wilcoxon signed-rank tests; Holm within each
-hypothesis on its primary measure. Diverged runs (DIVERGED.json, also after their one retry) and crashed runs never
-enter a contrast; their pair is left out and listed.
+hypothesis on its primary measure. "Better" follows the measure: fewer operator steps are better. Diverged runs
+(DIVERGED.json without .done) and crashed runs never enter a contrast; their pair is left out and listed. A run that
+finished (.done) after its retry is valid, even if an exported folder still holds the first attempt's DIVERGED.json.
 """
 
 import argparse
@@ -63,6 +66,7 @@ CONTRASTS = [
      [("X1_careless", "e2hil"), ("X1_careless", "e2hil-mean")]),
 ]
 SECONDARY = ("AULC", "success_at_B", "success_at_8k", "op_steps_to_stop", "op_steps_total")
+LOWER_IS_BETTER = ("op_steps_to_stop", "op_steps_total")
 KEEP_CAMPAIGN = "X1_careless"   # where E2HiL meets careful and careless takeovers
 SKIP_CAMPAIGNS = ("X0_probe",)  # training only, no ruler: its own report (PROBE.md)
 DESCRIPTIVE = [("X1_careless", "bc-perfect", "the ceiling of grading under imitation (reads the label)")]
@@ -100,8 +104,21 @@ def _num(v):
     return x if math.isfinite(x) else None
 
 
-def env_curve(ckpt_dir, cell_json):
-    """[(env step, ruler success, final?)] of the scored environment-step checkpoints, sorted by env step."""
+def common_grid(curve, budget=None):
+    """One point per grid step: drops the final checkpoint when the run also has the budget's own checkpoint (its
+    updates passed the budget), so the end of a run never counts twice. Without a known budget: when a regular
+    checkpoint lies within half a grid step of the final one."""
+    regular = [c for c in curve if not c[2]]
+    final = [c for c in curve if c[2]]
+    if not final or not regular:
+        return curve
+    at_budget = (regular[-1][0] >= budget) if budget else (final[-1][0] - regular[-1][0] <= regular[0][0] / 2)
+    return regular if at_budget else curve
+
+
+def env_curve(ckpt_dir, cell_json, budget=None):
+    """[(env step, ruler success, final?)] of the scored environment-step checkpoints, sorted by env step, on one grid
+    for every run (common_grid)."""
     rows = _jsonl(Path(ckpt_dir) / "env_checkpoints.jsonl")
     by_step = {}
     for r in rows:
@@ -111,7 +128,7 @@ def env_curve(ckpt_dir, cell_json):
     scored = {int(c["step"]): float(c["sr"]) for c in (cell_json or {}).get("sr_per_checkpoint") or []
               if _num(c.get("sr")) is not None}
     out = [(int(r["env_steps"]), scored[ls], bool(r.get("final"))) for ls, r in by_step.items() if ls in scored]
-    return sorted(out)
+    return common_grid(sorted(out), budget)
 
 
 def success_at_b(curve, last=B_LAST):
@@ -168,10 +185,11 @@ def read_run(camp, cid):
     cj = _json(camp / "eval_runs" / cid / "cell.json")
     eps = _jsonl(ck / "episodes.jsonl")
     ws = _json(ck / "WOULD_STOP.json")
-    div = _json(ck / "DIVERGED.json")
+    # an exported results folder keeps the first attempt's DIVERGED.json next to a finished retry
+    div = None if (ck / ".done").exists() else _json(ck / "DIVERGED.json")
     crashed = (ck / ".crashed").exists() and not (ck / ".done").exists()
     archived = sorted(p.name for p in (camp / "diverged").glob(f"{cid}.*.json")) if (camp / "diverged").exists() else []
-    curve = env_curve(ck, cj)
+    curve = env_curve(ck, cj, (_json(camp / "campaign.json") or {}).get("steps"))
     stop = int(ws["step"]) if ws and ws.get("step") is not None else None
     op_stop, env_stop, _, _ = operator_steps(eps, stop)
     op_all, env_all, tk_all, ck_all = operator_steps(eps)
@@ -269,12 +287,14 @@ def contrast(runs, kind, spec, measure):
             left_out.append(f"{op} s{seed}")
             continue
         v = [r[measure] for r in rs]
-        d = v[0] - v[1] if kind == "diff" else (v[0] - v[1]) - (v[2] - v[3])
+        # rounded: equal values must tie exactly (1e-16 differences are not differences)
+        d = round(v[0] - v[1] if kind == "diff" else (v[0] - v[1]) - (v[2] - v[3]), 9)
         diffs.append(d)
         pairs.append({"pair": f"{op} s{seed}", "values": v, "diff": d})
     n = len(diffs)
-    return {"n": n, "mean_diff": (sum(diffs) / n) if n else None,
-            "better": sum(d > 0 for d in diffs), "worse": sum(d < 0 for d in diffs),
+    up, down = sum(d > 0 for d in diffs), sum(d < 0 for d in diffs)
+    better, worse = (down, up) if measure in LOWER_IS_BETTER else (up, down)
+    return {"n": n, "mean_diff": (sum(diffs) / n) if n else None, "better": better, "worse": worse,
             "same": sum(d == 0 for d in diffs), "sign_p": sign_test(diffs), "wilcoxon_p": wilcoxon_exact(diffs),
             "pairs": pairs, "left_out": left_out}
 

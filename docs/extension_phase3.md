@@ -69,7 +69,9 @@ synthetic operators to answer, so it would not be a fair test.
   (`eval.prune_keep_last: 3`), so the disk holds one run's full set at a time.
 - **Primary measures:**
   - *AULC*: mean ruler success over all ten checkpoints. Careful experts and intermediates are expected to reach the
-    ceiling early, so differences show in how fast a run gets there;
+    ceiling early, so differences show in how fast a run gets there. *Clarified 1 December 2026:* every run uses the
+    same ten points. If a run saved both the checkpoint at the budget and a later final one, only the one at the
+    budget counts; otherwise the final one is the tenth point. The end of a run therefore never counts twice;
   - *operator steps until the would-be stop* (runs without one: over the whole budget, marked).
 - **Secondary:**
   - *success after 8 000 steps* (the 8 000-step checkpoint; comparable with phase 1);
