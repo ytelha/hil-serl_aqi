@@ -2,6 +2,8 @@
 
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 
+In MuJoCo, a simulated Franka Panda learned to insert a cuboid peg. Across nine synthetic operators and two training seeds per operator, the tuned critic ensemble achieved **82.3% mean autonomous insertion success**, compared with **84.2% for plain HIL-SERL** under the same evaluation protocol. Each method converged in 16 of 18 training runs. [Experiment settings and results, §10](docs/thesis/rq4_ensemble_convergence_and_qa_log.md)
+
 This repository implements **AQI-HIL-SERL** — *Active and Quality-Aware
 Intervention* human-in-the-loop reinforcement learning for operator-robust
 robotic insertion — together with a **MuJoCo simulation** that runs the whole
