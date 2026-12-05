@@ -19,6 +19,41 @@ from serl_launcher.networks.mlp import MLP
 from serl_launcher.utils.train_utils import _unpack
 
 
+def softplus_inverse(x: float) -> float:
+    """The raw parameter whose softplus is x (x > 0)."""
+    import math
+    x = float(x)
+    return x + math.log(-math.expm1(-x))          # = log(expm1(x)), stable
+
+
+def cap_temperature_params(params, temperature_max: float):
+    """Limit the SAC temperature to temperature_max: clamp the raw softplus
+    parameter ("lagrange") of the temperature module from above. Every other
+    parameter is returned unchanged; the container types are kept.
+
+    The automatic temperature tunes alpha towards a target entropy. An
+    imitation loss can hold the policy's entropy below that target, and alpha
+    then keeps growing, which makes the sampled actions of training more
+    random than the most likely action the evaluation runs. With the limit at
+    the start value, alpha can only fall. A projection after each step: the
+    optimiser's moments are left as they are."""
+    raw_max = softplus_inverse(temperature_max)
+
+    def visit(tree, inside):
+        out = {}
+        for k, v in tree.items():
+            here = inside or ("temperature" in str(k))
+            if hasattr(v, "items"):
+                out[k] = visit(v, here)
+            elif here and k == "lagrange":
+                out[k] = jnp.minimum(v, raw_max)
+            else:
+                out[k] = v
+        return type(tree)(out) if not isinstance(tree, dict) else out
+
+    return visit(params, False)
+
+
 class SACAgent(flax.struct.PyTreeNode):
     """
     Online actor-critic supporting several different algorithms depending on configuration:
@@ -377,6 +412,14 @@ class SACAgent(flax.struct.PyTreeNode):
         new_state, info = self.state.apply_loss_fns(
             loss_fns, pmap_axis=pmap_axis, has_aux=True
         )
+
+        # Optional upper limit on the temperature (config "temperature_max",
+        # set by train_aqi_rlpd --temperature_max; absent = no limit, the
+        # update is unchanged). Static: the value is fixed at trace time.
+        t_max = self.config.get("temperature_max")
+        if t_max is not None and "temperature" in networks_to_update:
+            new_state = new_state.replace(
+                params=cap_temperature_params(new_state.params, t_max))
 
         # Update target network (if requested)
         if "critic" in networks_to_update:

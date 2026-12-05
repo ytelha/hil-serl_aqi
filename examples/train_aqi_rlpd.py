@@ -234,6 +234,12 @@ flags.DEFINE_integer(
     "updates per environment step, G of REDQ (Chen et al. 2021: G = 20, one "
     "actor update per step). The demo warm start keeps the config's value, so "
     "an arm's warm start does not change with it. 0 = the config's value.")
+flags.DEFINE_float(
+    "temperature_max", 0.0,
+    "> 0: upper limit on SAC's automatic temperature alpha, applied after "
+    "every temperature update (warm start and online; SACAgent, i.e. the "
+    "fixed-gripper setups, only). At the start value (1e-2) alpha can only "
+    "fall. 0 = no limit (the update is unchanged).")
 flags.DEFINE_float("utd_timeout_s", 600.0,
                    "--utd_ratio: the actor stops waiting if the learner has "
                    "not advanced for this long (warning; no hang).")
@@ -408,6 +414,22 @@ flags.DEFINE_float("random_request_rate", None,
                    "Control arm: request at random with this per-eligible-step "
                    "probability (active mode; trigger_terms may be empty). "
                    "Isolates whether the trigger's TIMING beats chance.")
+flags.DEFINE_float("query_target_operator_share", None,
+                   "Operator-time controller (active/aqi): target share of "
+                   "the steps in which the operator drives. After the warm-up "
+                   "the gate adapts its rate (query_target_rate, or "
+                   "random_request_rate in the random arm; the given value is "
+                   "the start): log r += gain * (target - moving average of "
+                   "'operator drives'). Unset = the fixed rate.")
+flags.DEFINE_float("query_rate_gain", None,
+                   "Operator-time controller: gain k of the log-rate update.")
+flags.DEFINE_integer("query_rate_horizon", None,
+                     "Operator-time controller: steps behind the moving "
+                     "average of 'operator drives'.")
+flags.DEFINE_float("query_rate_min", None,
+                   "Operator-time controller: lowest rate.")
+flags.DEFINE_float("query_rate_max", None,
+                   "Operator-time controller: highest rate.")
 flags.DEFINE_boolean("quality_disagreement_gate", None,
                      "Apply g(sigma_Q) to the counterfactual advantage. "
                      "False = quality signal is A_hat alone.")
@@ -1661,6 +1683,9 @@ def learner(rng, agent, replay_buffer, demo_buffer, aqi_cfg, wandb_logger=None):
     def _run_info(phase, n_online=None):
         rec = {"online_updates": n_online,
                "cta_ratio": cta_online if phase == "online" else int(config.cta_ratio)}
+        if FLAGS.temperature_max and FLAGS.temperature_max > 0:
+            # what the agent's update actually holds (proof that the limit is applied)
+            rec["temperature_max"] = (getattr(agent, "config", None) or {}).get("temperature_max")
         if utd is not None:
             r = _received()
             rec["env_received"] = int(r) if np.isfinite(r) else None
@@ -1964,6 +1989,10 @@ def main(_):
     if FLAGS["random_request_rate"].present:
         overrides["random_request_rate"] = FLAGS.random_request_rate
         overrides["random_request_seed"] = int(FLAGS.seed)  # per-cell variation
+    for _k in ("query_target_operator_share", "query_rate_gain",
+               "query_rate_horizon", "query_rate_min", "query_rate_max"):
+        if FLAGS[_k].present:
+            overrides[_k] = getattr(FLAGS, _k)
     if FLAGS["quality_disagreement_gate"].present:
         overrides["quality_disagreement_gate"] = FLAGS.quality_disagreement_gate
     if FLAGS["quality_filters"].present:
@@ -2038,7 +2067,9 @@ def main(_):
         if key in ("trigger_terms", "trigger_combiner", "tau_A",
                    "query_target_rate",
                    "query_cooldown_steps", "query_min_on_steps",
-                   "random_request_rate", "random_request_seed"):
+                   "random_request_rate", "random_request_seed",
+                   "query_target_operator_share", "query_rate_gain",
+                   "query_rate_horizon", "query_rate_min", "query_rate_max"):
             return aqi_cfg.active_on
         if key in ("quality_disagreement_gate", "quality_filters",
                    "bc_loss_weight", "per_standardize", "per_delta_init",
@@ -2164,6 +2195,15 @@ def main(_):
         include_grasp_penalty = True
     else:
         raise NotImplementedError(f"Unknown setup mode: {config.setup_mode}")
+    if FLAGS.temperature_max and FLAGS.temperature_max > 0:
+        if not isinstance(agent, SACAgent):
+            raise NotImplementedError(
+                "--temperature_max is implemented for SACAgent (fixed-gripper "
+                f"setups) only, not '{config.setup_mode}'.")
+        agent = agent.replace(config={**agent.config,
+                                      "temperature_max": float(FLAGS.temperature_max)})
+        print_green(f"SAC temperature limited to {FLAGS.temperature_max:g} "
+                    "(applied after every temperature update)")
 
     # replicate agent across devices
     # need the jnp.array to avoid a bug where device_put doesn't recognize primitives

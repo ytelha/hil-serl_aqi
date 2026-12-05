@@ -3,6 +3,7 @@ training's own starts (docs/sampled_ruler.md).
 
     python examples/sampled_ruler.py run --source <finished phase-3 root> [--root runs/sampled_ruler] [--parallel 4]
     python examples/sampled_ruler.py report [--root runs/sampled_ruler] [--results results/sampled_ruler]
+    (--study phase4 --source <finished phase-4 root>: the same test on phase 4's end checkpoints, its own arms)
 
 Why: the ruler and the mini-evaluation run the policy's most likely action (argmax) from lateral offsets at yaw 0.
 During training the actor SAMPLES its actions, from starts that also vary sideways and in yaw. This test scores the
@@ -40,11 +41,27 @@ import numpy as np                 # noqa: E402
 import phase3_analysis as p3       # noqa: E402  (exact sign and Wilcoxon tests)
 import run_campaign as rc          # noqa: E402  (the campaign's own settings, launcher and simulator variables)
 
+# the study whose finished runs are scored (configure(): phase 3 by default; phase 4 since Dec 2026)
+STUDIES = {
+    "phase3": dict(configs=HERE / "campaigns" / "phase3", campaigns=("X1_careless", "X2_careful"),
+                   imitation=("bc", "bc-discard", "aqi"), reference=("keepall", "hilserl")),
+    "phase4": dict(configs=HERE / "campaigns" / "phase4", campaigns=("Y1_careless", "Y2_careful"),
+                   imitation=("bc-cap", "bc-discard-cap", "aqi-ctrl-cap"), reference=("keepall",)),
+}
 CONFIGS = HERE / "campaigns" / "phase3"
 CAMPAIGNS = ("X1_careless", "X2_careful")
 IMITATION = ("bc", "bc-discard", "aqi")          # arms with an imitation loss
 REFERENCE = ("keepall", "hilserl")               # arms without one
 ARMS = REFERENCE + IMITATION
+
+
+def configure(study="phase3"):
+    """Point the module at one study's configs, campaigns and arms."""
+    global CONFIGS, CAMPAIGNS, IMITATION, REFERENCE, ARMS
+    d = STUDIES[study]
+    CONFIGS, CAMPAIGNS = d["configs"], d["campaigns"]
+    IMITATION, REFERENCE = d["imitation"], d["reference"]
+    ARMS = REFERENCE + IMITATION
 MODES = {"deterministic": "--argmax", "sampled": "--noargmax"}
 N_STARTS, SEED0 = 12, 1000                       # training starts per run, and their first reset seed
 MATCH_MIN = 8                                    # of the 9 ruler poses: the preflight must repeat the recorded result
@@ -80,11 +97,11 @@ def sha256(p):
     return hashlib.sha256(Path(p).read_bytes()).hexdigest()
 
 
-def fingerprint(source, campaigns=CAMPAIGNS):
+def fingerprint(source, campaigns=None):
     """(files, bytes, newest change) below the source's checkpoints: shows that the source was only read."""
     n = size = 0
     newest = 0.0
-    for c in campaigns:
+    for c in campaigns or CAMPAIGNS:
         for f in (Path(source) / c / "checkpoints").rglob("*"):
             if f.is_file():
                 st = f.stat()
@@ -150,11 +167,12 @@ def end_checkpoint(ckpt_dir, budget):
     return int(pick[0]["learner_step"])
 
 
-def find_jobs(source, arms=ARMS, campaigns=CAMPAIGNS):
+def find_jobs(source, arms=None, campaigns=None):
     """(jobs, skipped): one job per finished run, ordered so that every stage holds complete comparisons (all arms and
     both campaigns of one operator and seed before the next one)."""
     jobs, skipped = [], []
-    for name in campaigns:
+    arms = tuple(arms or ARMS)
+    for name in campaigns or CAMPAIGNS:
         camp = Path(source) / name
         args = campaign_args(name)
         for d in sorted((camp / "checkpoints").iterdir()):
@@ -560,16 +578,21 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run", help="score the finished runs (resumable; the source is only read)")
-    r.add_argument("--source", required=True, help="finished phase-3 root, e.g. <clone>/runs/phase3")
+    r.add_argument("--study", choices=sorted(STUDIES), default="phase3", help="whose runs: phase3 (default) or phase4")
+    r.add_argument("--source", required=True, help="finished root of the study, e.g. <clone>/runs/phase3")
     r.add_argument("--root", default=str(REPO / "runs" / "sampled_ruler"))
     r.add_argument("--parallel", type=int, default=1, help="ruler processes side by side")
     r.add_argument("--starts", type=int, default=N_STARTS, help="training starts per run and mode")
-    r.add_argument("--arms", default=",".join(ARMS))
+    r.add_argument("--arms", default=None, help="comma list (default: the study's arms)")
     r.add_argument("--dry", action="store_true", help="check the source and print the first commands only")
     p = sub.add_parser("report", help="tables, paired tests and the reading")
+    p.add_argument("--study", choices=sorted(STUDIES), default="phase3")
     p.add_argument("--root", default=str(REPO / "runs" / "sampled_ruler"))
     p.add_argument("--results", default=str(REPO / "results" / "sampled_ruler"))
     a = ap.parse_args(argv)
+    configure(a.study)
+    if a.cmd == "run" and not a.arms:
+        a.arms = ",".join(ARMS)
     return cmd_run(a) if a.cmd == "run" else cmd_report(a)
 
 

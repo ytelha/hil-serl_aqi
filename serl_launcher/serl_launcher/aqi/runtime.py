@@ -611,6 +611,11 @@ class AQIRuntime:
             f_peak=self._ep_f_peak,
             tau_peak=self._ep_tau_peak,
             n_scored_transitions=len(scored_transitions),
+            # operator-time controller (only when it is on): the rate the gate
+            # uses and its moving average of "the operator drives", at the end
+            **(dict(query_rate=self.gate.request_rate,
+                    op_share_ema=self.gate.op_share_ema)
+               if self.gate.controller_on else {}),
         ))
         self.logger.save_state(
             self.gate.state_dict(),

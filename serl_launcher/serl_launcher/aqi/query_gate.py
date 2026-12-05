@@ -30,7 +30,18 @@ is a safety mechanism, not a trigger term.
 
 C_human is an exponential moving average of the intervention indicator
 (recent human workload).
+
+Operator-time controller (optional, cfg.query_target_operator_share): a
+fixed request rate does not fix the operator's time. After the warm-up the
+gate adapts the rate it uses -- the quantile rate query_target_rate, or the
+random arm's random_request_rate -- at every step,
+    log r <- log r + query_rate_gain * (target - m),
+with m the moving average of "the operator drives" over about
+query_rate_horizon steps and r kept within [query_rate_min, query_rate_max].
+Off (None): the configured rate stays fixed, as before.
 """
+
+import math
 
 import numpy as np
 
@@ -69,12 +80,49 @@ class ActiveQueryGate:
         # running window of A(s_t) behind the optional target-rate quantile
         self._score_window = deque(
             maxlen=int(getattr(cfg, "query_quantile_window", 2000)))
+        # the request rates the gate uses: fixed, or adapted by the
+        # operator-time controller (update_cost) when a target is set
+        self._quantile_rate = getattr(cfg, "query_target_rate", None)
+        self._random_rate = float(cfg.random_request_rate)
+        self._op_target = getattr(cfg, "query_target_operator_share", None)
+        self._op_alpha = 1.0 / max(int(getattr(cfg, "query_rate_horizon", 1000)), 1)
+        self._op_ema = 0.0
 
     # ------------------------------------------------------------------
     def update_cost(self, intervening: bool) -> None:
-        """Track recent operator workload C_human(t)."""
+        """Track recent operator workload C_human(t); with a target set, adapt
+        the request rate to the operator's share of the steps."""
+        x = float(intervening)
         self._cost_ema = ((1 - self._cost_alpha) * self._cost_ema
-                          + self._cost_alpha * float(intervening))
+                          + self._cost_alpha * x)
+        self._op_ema += self._op_alpha * (x - self._op_ema)
+        if (self._op_target is not None
+                and self.total_steps > self.cfg.query_warmup_steps):
+            f = math.exp(float(self.cfg.query_rate_gain)
+                         * (float(self._op_target) - self._op_ema))
+            lo = float(self.cfg.query_rate_min)
+            hi = float(self.cfg.query_rate_max)
+            if self._quantile_rate is not None:
+                self._quantile_rate = min(hi, max(lo, self._quantile_rate * f))
+            elif self._random_rate > 0.0:
+                self._random_rate = min(hi, max(lo, self._random_rate * f))
+
+    @property
+    def controller_on(self) -> bool:
+        return self._op_target is not None
+
+    @property
+    def op_share_ema(self) -> float:
+        """Moving average of "the operator drives" (the controller's input)."""
+        return float(self._op_ema)
+
+    @property
+    def request_rate(self):
+        """The rate the gate uses now: the quantile rate (asking) or the
+        random request probability (random requests)."""
+        if self._quantile_rate is not None:
+            return float(self._quantile_rate)
+        return float(self._random_rate)
 
     @property
     def cost(self) -> float:
@@ -140,15 +188,15 @@ class ActiveQueryGate:
             # explicit target-rate quantile overrides the fixed tau_A: request
             # the top `query_target_rate` fraction of recent scores (scale-free
             # rate control), else fall back to the absolute threshold tau_A.
-            target = getattr(self.cfg, "query_target_rate", None)
+            target = self._quantile_rate
             if target is not None and len(self._score_window) >= 10:
                 tau_eff = float(np.quantile(self._score_window, 1.0 - target))
             above = a_score > tau_eff
             lcb_trip = (self.cfg.lcb_request_threshold is not None
                         and hasattr(self, "_last_lcb")
                         and self._last_lcb < self.cfg.lcb_request_threshold)
-            rand_trip = (self.cfg.random_request_rate > 0.0
-                         and self._rng.random() < self.cfg.random_request_rate)
+            rand_trip = (self._random_rate > 0.0
+                         and self._rng.random() < self._random_rate)
             if above or lcb_trip or rand_trip:
                 request = True
                 reason = "score" if above else ("lcb" if lcb_trip else "random")
@@ -160,6 +208,9 @@ class ActiveQueryGate:
         record.update(a_score=float(a_score), tau_eff=float(tau_eff),
                       request=request, reason=reason,
                       hard_violation=bool(hard_violation))
+        if self._op_target is not None:
+            record.update(query_rate=self.request_rate,
+                          op_share_ema=float(self._op_ema))
         return record
 
     def set_lcb(self, lcb_value: float) -> None:
@@ -172,4 +223,7 @@ class ActiveQueryGate:
             trigger_combiner=self.cfg.trigger_combiner,
             z={name: zs.state_dict() for name, zs in self.z.items()},
             cost_ema=self._cost_ema,
+            query_rate=self.request_rate,
+            op_share_ema=self._op_ema,
+            op_share_target=self._op_target,
         )

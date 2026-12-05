@@ -116,6 +116,7 @@ Re‑run only a later stage (e.g. after all cells trained):
 | `--converge_mode` | `rolling` | `eval`: the autonomous fixed‑pose mini‑eval decides convergence (needs `--converge_eval_threshold > 0`; `--converge_eval_every`, `--converge_eval_consecutive`); `observe`: the same mini‑evals never stop the run, its first would‑be stop goes to `WOULD_STOP.json` (fixed budget); YAML `budget.converge_mode` |
 | `--utd_ratio` | 0 (off) | fix the learner steps per env step (actor and learner wait for each other; env without real‑time pacing); YAML `budget.utd_ratio` |
 | `--cta_ratio` | 0 (= the trainer's 2) | critic updates per learner step in the online loop (`cta_ratio − 1` critic-only + 1 critic + actor update); with `--utd_ratio 1` the critic updates per environment step (REDQ's G); the warm start keeps 2; YAML `budget.cta_ratio` or per arm (update-ratio pilot, `docs/utd_pilot.md`) |
+| `--temperature_max` | 0 (off) | upper limit on SAC's automatic temperature, applied after every temperature update (learner only; the start value is 0.01); YAML `budget.temperature_max` or per arm (phase 4, `docs/extension_phase4.md`) |
 | `--checkpoint_env_every` | 0 (off) | checkpoints after every N environment steps (needs `--utd_ratio`), all kept, listed in `env_checkpoints.jsonl`; replaces the learner‑step checkpoints; YAML `budget.checkpoint_env_every` |
 | `--divergence_guard_every` | 0 (off) | every N learner steps the learner checks its core metrics (losses, temperature, mean Q, entropy); on NaN / inf it writes `DIVERGED.json` and exits; the runner marks the run crashed (copy in `<campaign>/diverged/`), the suites retrain it once; YAML `budget.divergence_guard_every` |
 | `--metrics_log_every` | 0 (off) | learner metrics every N steps in `learner_metrics.jsonl` (local, whatever W&B does); YAML `budget.metrics_log_every` |
@@ -156,10 +157,13 @@ analysis:
   must keep that mode.
 - **Per-arm knobs** (`ARM_KEYS` in `run_campaign.py`):
   - learner: `demo_pretrain`, `demo_pretrain_steps`,
-    `demo_pretrain_batch_size`, `learning_rate`, `cta_ratio`;
+    `demo_pretrain_batch_size`, `learning_rate`, `cta_ratio`, `temperature_max`;
   - ensemble: `critic_ensemble_size`, `critic_subsample_size`,
     `per_member_targets`;
-  - active gate: `trigger_terms`, `trigger_combiner`;
+  - active gate: `trigger_terms`, `trigger_combiner`, the operator-time
+    controller `query_target_operator_share`, `query_rate_gain`,
+    `query_rate_horizon`, `query_rate_min`, `query_rate_max`
+    (`docs/extension_phase4.md`);
   - quality: `quality_filters`, `quality_disagreement_gate`,
     `bc_loss_weight`, `quality_score_mode`, `quality_behavioral_terms`,
     `quality_post_release_steps`, `quality_hindsight_discount`,

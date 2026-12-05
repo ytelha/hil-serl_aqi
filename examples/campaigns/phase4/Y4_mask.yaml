@@ -1,0 +1,177 @@
+# =====================================================================
+# phase4/Y4_mask.yaml -- phase 4 of the extension study: the Bernoulli mask of the critic ensemble
+# (docs/extension_phase4.md, Q8)
+#
+# Phase 3's hex task with the sometimes-careless operator, the same inputs as Y1_careless (copied from it and checked
+# by hash), so every run pairs by operator and seed with Y1's keepall, asks-ctrl and random-ctrl. No arm imitates and
+# none has the temperature limit. Every arm makes 2 critic updates per environment step, as Y1.
+#   the Bernoulli mask  each stored transition carries a fixed mask m_k ~ Bernoulli(p) per critic, so the critics
+#                       learn from different data and their disagreement sigma_Q reflects missing knowledge. Every
+#                       earlier campaign used p = 0.8 (Y1's keepall and asks-ctrl are the p = 0.8 level). Here p = 0.7
+#                       (each critic sees less, so the critics should disagree more) and p = 1.0, no mask (every
+#                       critic sees every transition; they still differ in their initialisation and target draws).
+# 4 arms, two levels each for the ensemble alone (the operator decides) and for asking (controlled, as asks-ctrl):
+#   ens-p07           keepall with bootstrap_p 0.7
+#   ens-nomask        keepall without the mask (bootstrap_p 1.0)
+#   asks-ctrl-p07     asks-ctrl with bootstrap_p 0.7
+#   asks-ctrl-nomask  asks-ctrl without the mask: asking on the disagreement of critics that saw the same data
+# 4 arms x (3 experts + 3 intermediates) x 2 seeds = 48 runs. Runs after Y3_no_imitation, before Y5_update_rate.
+#
+# Every run's ruler also records the critics' estimation bias (eval.q_bias, as in the update-ratio pilot), as in
+# every phase-4 campaign. Fixed budget, checkpoints, ruler, mini-evaluation (observe only), divergence guard and learner
+# metrics exactly as in Y1_careless.
+#
+# Run (unattended, everything): bash tools/run_phase4_unattended.sh --source <phase 3's runs/phase3>
+# =====================================================================
+task:
+  exp_name: sim_peg_insertion
+  peg_shape: hex
+  rpy_box: [0.1, 0.1, 0.4]         # orientation box, as in every new-stack run
+  random_xy: 0.025                 # the wider start range: +-25 mm ...
+  random_rz: 0.2                   # ... and +-0.2 rad
+operators:
+  expert: 3
+  intermediate: 3                  # no novices (decided 2026-11-24)
+  jitter: 0.15
+  sample_seed: 0
+demos:
+  per_operator: 6                  # standard: 6 demonstrations
+  filtered: true
+  max_attempts: 300
+methods:                           # the two ensemble levels first, then asking
+  - ens-p07
+  - ens-nomask
+  - asks-ctrl-p07
+  - asks-ctrl-nomask
+arms:
+  ens-p07:                       # keepall with a stricter mask: each critic sees a transition with probability 0.7
+    mode: quality
+    quality_score_mode: behavioral
+    quality_warmup_steps: 1000
+    quality_filters: []
+    per_eta: 0.0
+    bootstrap_p: 0.7
+  ens-nomask:                    # keepall without the Bernoulli mask: every critic sees every transition
+    mode: quality
+    quality_score_mode: behavioral
+    quality_warmup_steps: 1000
+    quality_filters: []
+    per_eta: 0.0
+    bootstrap_p: 1.0
+  asks-ctrl-p07:                 # asks-ctrl with a stricter mask (0.7)
+    mode: aqi
+    synthetic_request_hold_steps: 30
+    query_target_rate: 0.10              # the start of the controlled quantile rate (as asks-ctrl)
+    query_cooldown_steps: 5
+    query_target_operator_share: 0.25   # the controller: the operator drives in 25 % of the steps ...
+    query_rate_gain: 0.005               # ... log r += 0.005 (0.25 - m) every step after the warm-up
+    query_rate_horizon: 1000             # m: moving average of "the operator drives" over ~1 000 steps
+    query_rate_min: 0.005
+    query_rate_max: 0.5
+    quality_score_mode: behavioral
+    quality_warmup_steps: 1000
+    quality_filters: []
+    per_eta: 0.0
+    bootstrap_p: 0.7
+  asks-ctrl-nomask:              # asks-ctrl without the Bernoulli mask
+    mode: aqi
+    synthetic_request_hold_steps: 30
+    query_target_rate: 0.10              # the start of the controlled quantile rate (as asks-ctrl)
+    query_cooldown_steps: 5
+    query_target_operator_share: 0.25   # the controller: the operator drives in 25 % of the steps ...
+    query_rate_gain: 0.005               # ... log r += 0.005 (0.25 - m) every step after the warm-up
+    query_rate_horizon: 1000             # m: moving average of "the operator drives" over ~1 000 steps
+    query_rate_min: 0.005
+    query_rate_max: 0.5
+    quality_score_mode: behavioral
+    quality_warmup_steps: 1000
+    quality_filters: []
+    per_eta: 0.0
+    bootstrap_p: 1.0
+replicates:
+  seeds: 2
+  seed_base: 0
+budget:
+  mode: steps
+  steps_cap: 20000                 # the fixed budget B: every run trains exactly this many environment steps
+  minutes_per_cell: 480             # wall-clock safety cap only (anti-hang)
+  converge_success: 0.9
+  converge_window: 20
+  converge_min_steps: 3000
+  converge_eval_threshold: 0.6
+  converge_eval_max_steps: 300
+  converge_eval_poses:
+    - "-0.024,0.000"
+    - "-0.012,0.000"
+    - "0.000,0.000"
+    - "0.012,0.000"
+    - "0.024,0.000"
+  converge_mode: observe           # the mini-eval runs every 2 000 steps, logs its would-be stop, never stops
+  converge_eval_every: 2000
+  converge_eval_consecutive: 2
+  utd_ratio: 1                     # one learner step per env step
+  total_hours: 0
+  learner_max_steps: 1000000
+  buffer_period: 0
+  checkpoint_keep: 8               # unused: environment-step checkpoints are all kept
+  checkpoint_env_every: 2000       # checkpoints after every 2 000 environment steps, every arm alike
+  divergence_guard_every: 100      # NaN / inf in the learner -> DIVERGED.json, the run is retrained once
+  metrics_log_every: 200           # learner metrics in learner_metrics.jsonl
+  demo_pretrain: true              # the ensemble's warm start; plain HIL-SERL and E2HiL opt out
+  demo_pretrain_steps: 5000
+  demo_pretrain_batch_size: 0
+  learning_rate: 0                 # 0 = the built-in 3e-4
+aqi:
+  synthetic_intervention_mode: signal
+  synthetic_inconsistent: true     # the sometimes-careless operator: careful or careless per takeover (hidden label)
+  synthetic_bad_share: 0.4         # careless in 40 % of takeovers ...
+  synthetic_bad_persistence: 0.7   # ... in spells of a few takeovers
+  synthetic_rotation_control: true
+  synthetic_orientation_monitor: true
+  synthetic_orientation_tilt_rad: 0
+  synthetic_orientation_yaw_rad: 0
+  trigger_terms: [uncertainty]     # the asking gate: the critics' disagreement alone
+  trigger_combiner: max
+  query_behavior: continue
+  quality_cf_diag: true            # per-step simulator truth in the logs (analysis only)
+  critic_ensemble_size: 10
+  critic_subsample_size: 2
+  per_member_targets: true
+  bc_loss_weight: 0.0              # no imitation loss unless the arm sets it
+  e2hil_K: 8                       # E2HiL as in the paper and the comprehensive study
+  e2hil_q_low: 0.05
+  e2hil_q_high: 0.90
+  e2hil_q_agg: min
+method_overrides:
+  hilserl:
+    demo_pretrain: false
+    demo_pretrain_steps: 0
+    learning_rate: 0
+  e2hil:
+    demo_pretrain: false
+    demo_pretrain_steps: 0
+    learning_rate: 0
+eval:
+  dx_mm: [-24, -18, -12, -6, 0, 6, 12, 18, 24]
+  yaw:   [0.0]
+  reps: 1
+  max_steps: 300
+  last_k: 5
+  select: best_window
+  window_k: 3
+  skip_pretrain: true              # warm-start checkpoints are not scored (there are none: env-step checkpoints)
+  newest: 0                        # every kept checkpoint is scored: the ten environment-step checkpoints
+  after_each_cell: true            # score each run right after training it ...
+  prune_keep_last: 3               # ... then keep its best window and its last three checkpoints (disk)
+  q_bias: true                     # the critics' estimate against the return that followed (REDQ's bias; records only)
+gpu:
+  jax_platform: cuda
+  mem_learner: 0.6
+  mem_actor: 0.2
+logging:
+  wandb: "online"                  # the driver falls back to offline when no key is set
+  takeover_channels: true
+  wandb_tags: [extension, phase4, Y4_mask]
+analysis:
+  baseline: ens-p07                # keepall is Y1_careless's (the analysis pairs across)
+  plots: true
