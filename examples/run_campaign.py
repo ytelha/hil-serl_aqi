@@ -222,6 +222,7 @@ def apply_config(args, cfg: dict, explicit) -> dict:
     setk("converge_eval_consecutive", bud.get("converge_eval_consecutive"))
     setk("utd_ratio", bud.get("utd_ratio"))
     setk("cta_ratio", bud.get("cta_ratio"))         # critic updates per learner step (update-ratio pilot)
+    setk("temperature_max", bud.get("temperature_max"))   # upper limit on SAC's temperature (phase 4)
     if bud.get("converge_eval_poses") is not None and "converge_eval_poses" not in explicit:
         v = bud["converge_eval_poses"]
         args.converge_eval_poses = (";".join(str(x) for x in v)
@@ -341,7 +342,12 @@ def apply_config(args, cfg: dict, explicit) -> dict:
                       ("query_min_on_steps", int),
                       ("quality_cf_diag", bool),
                       ("quality_drop_fraction", float),
-                      ("quality_gamma", float)):
+                      ("quality_gamma", float),
+                      ("query_target_operator_share", float),
+                      ("query_rate_gain", float),
+                      ("query_rate_horizon", int),
+                      ("query_rate_min", float),
+                      ("query_rate_max", float)):
         if aqi.get(key) is not None and key not in explicit:
             setattr(args, key, cast(aqi[key]))
     if (aqi.get("synthetic_inconsistent") is not None
@@ -1024,6 +1030,10 @@ _AQI_FLAG_SPEC = (
     ("e2hil_q_agg", "val"),
     # appended last: emitted only when set, so older commands stay identical
     ("quality_gamma", "val"),
+    # the operator-time controller of the asking gate (phase 4), likewise
+    ("query_target_operator_share", "val"), ("query_rate_gain", "val"),
+    ("query_rate_horizon", "val"), ("query_rate_min", "val"),
+    ("query_rate_max", "val"),
 )
 
 
@@ -1147,6 +1157,8 @@ ARM_KEYS = {
     "demo_pretrain_batch_size": int, "learning_rate": float,
     # critic updates per learner step in the online loop (train_aqi_rlpd --cta_ratio; 0 = the config's 2)
     "cta_ratio": int,
+    # upper limit on SAC's automatic temperature (train_aqi_rlpd --temperature_max; 0 = none)
+    "temperature_max": float,
     # critic ensemble (inert for hilserl/e2hil)
     "critic_ensemble_size": int, "critic_subsample_size": int,
     "per_member_targets": _to_bool,
@@ -1155,6 +1167,8 @@ ARM_KEYS = {
     "tau_A": float, "query_target_rate": float,
     "query_cooldown_steps": int, "query_min_on_steps": int,
     "random_request_rate": float, "bootstrap_p": float,
+    "query_target_operator_share": float, "query_rate_gain": float,
+    "query_rate_horizon": int, "query_rate_min": float, "query_rate_max": float,
     "synthetic_request_or": _to_bool, "synthetic_request_hold_steps": int,
     "synthetic_handover_steps": int,
     # quality module (quality/aqi)
@@ -1485,7 +1499,7 @@ def _learner_cmd(args, ckpt: Path, demo_path: Path, method: str, seed: int,
         ["--utd_ratio", str(args.utd_ratio)]
         if float(getattr(args, "utd_ratio", 0.0) or 0.0) > 0.0 else []) + (
         ["--learning_rate", str(lr)] if lr and lr > 0 else []
-    ) + _cta_flags(args, method) + _run_guard_flags(args) + _arm_flag(args, method) + _aqi_flags(args, method) \
+    ) + _cta_flags(args, method) + _temperature_flags(args, method) + _run_guard_flags(args) + _arm_flag(args, method) + _aqi_flags(args, method) \
         + _wandb_flags(args)
 
 
@@ -1498,6 +1512,18 @@ def _cta_flags(args, method):
     """--cta_ratio N only when set (> 0), so every earlier config keeps byte-identical commands."""
     c = _cta_ratio(args, method)
     return ["--cta_ratio", str(c)] if c > 0 else []
+
+
+def _temperature_max(args, method):
+    """Upper limit on SAC's temperature of an arm (0 = none)."""
+    return float(_arm_val(args, method, "temperature_max", getattr(args, "temperature_max", 0.0) or 0.0) or 0.0)
+
+
+def _temperature_flags(args, method):
+    """--temperature_max X only when set (> 0), so every earlier config keeps byte-identical commands. Learner only:
+    the actor never updates the temperature."""
+    t = _temperature_max(args, method)
+    return ["--temperature_max", repr(t)] if t > 0 else []
 
 
 def _run_guard_flags(args):
@@ -2867,6 +2893,9 @@ def build_arg_parser():
                    help="> 0: critic updates per learner step in the online loop (cta_ratio-1 critic-only + 1 "
                         "critic+actor update); with --utd_ratio 1 the critic updates per env step. 0 = the "
                         "trainer's config value (2). YAML: budget.cta_ratio or per arm.")
+    p.add_argument("--temperature_max", type=float, default=0.0,
+                   help="> 0: upper limit on SAC's automatic temperature, applied after every temperature update "
+                        "(learner; the start value is 1e-2). 0 = no limit. YAML: budget.temperature_max or per arm.")
     p.add_argument("--log_takeover_channels", action="store_true", default=False,
                    help="log the monitor channel behind each takeover and how it "
                         "ended, per episode (logging only). YAML: "
@@ -3250,6 +3279,8 @@ def main(argv=None):
         raise SystemExit("[config] --utd_ratio must be >= 0 (0 = off).")
     if int(getattr(args, "cta_ratio", 0) or 0) < 0:
         raise SystemExit("[config] --cta_ratio must be >= 0 (0 = the trainer's config value).")
+    if float(getattr(args, "temperature_max", 0.0) or 0.0) < 0:
+        raise SystemExit("[config] --temperature_max must be >= 0 (0 = no limit).")
     if int(getattr(args, "checkpoint_env_every", 0) or 0) > 0 and args.utd_ratio <= 0:
         raise SystemExit("[config] budget.checkpoint_env_every needs a fixed update "
                          "ratio (budget.utd_ratio > 0).")

@@ -1,5 +1,8 @@
 # The sampled-action ruler test
 
+> **3 December 2026:** phase 4 runs the same test on its own end checkpoints (`--study phase4`, see
+> [extension_phase4.md](extension_phase4.md)). The test, its checks and its definition of a drop are unchanged.
+
 Written 1 December 2026, before the test ran. It trains nothing: it scores policies that phase 3
 ([extension_phase3.md](extension_phase3.md)) already trained.
 

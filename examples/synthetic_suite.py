@@ -167,6 +167,21 @@ SUITES = {
                "tests/test_update_ratio.py", "tests/test_campaign_switches.py", "tests/test_ruler_select.py",
                "tests/test_synthetic_suite.py"],
         ref_arms=("hilserl", "ens"), ruler_check=False, gb_per_cell=1.0),
+    # phase 4 of the extension study (docs/extension_phase4.md): the temperature limit and the operator-time
+    # controller, learning without imitation, the critic ensemble (update rate, Bernoulli mask), on phase 3's task,
+    # operators, demonstrations and ruler (copied from phase 3's root, --source)
+    "phase4": dict(
+        configs=HERE / "campaigns" / "phase4", root=REPO / "runs" / "phase4",
+        groups={"smoke": ["Y_smoke"], "main": ["Y1_careless", "Y2_careful", "Y3_no_imitation", "Y4_mask",
+                                                       "Y5_update_rate"],
+                "audit": []},
+        order=["Y_smoke", "Y1_careless", "Y2_careful", "Y3_no_imitation", "Y4_mask", "Y5_update_rate"],
+        tests=["tests/test_operator_time_controller.py", "tests/test_temperature_cap.py", "tests/test_phase4.py",
+               "tests/test_sampled_ruler.py", "tests/test_run_guard.py", "tests/test_phase3.py",
+               "tests/test_inconsistent_operator.py", "tests/test_request_variants.py",
+               "tests/test_campaign_switches.py", "tests/test_update_ratio.py", "tests/test_ruler_select.py",
+               "tests/test_synthetic_suite.py"],
+        ref_arms=("keepall",), ruler_check=False, gb_per_cell=1.0, sweep_shapes="hex"),
 }
 SUITE = "synthetic_suite"
 
@@ -704,6 +719,14 @@ def cmd_audit(args):
 
 
 # ===================================================================== report
+def _json(path):
+    """A JSON file as a dict, or None if it is missing or unreadable."""
+    try:
+        return json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
 def _jsonl(path):
     out = []
     if Path(path).exists():
@@ -1467,6 +1490,8 @@ def cmd_all(args):
         return cmd_phase3_all(args)
     if SUITE == "utd":                  # its own flow: smoke, main campaign, the pilot's report (never pushes)
         return cmd_utd_all(args)
+    if SUITE == "phase4":               # its own flow: inputs from phase 3, smoke, main, twin, sampled test, report
+        return cmd_phase4_all(args)
     root = Path(args.root)
     root.mkdir(parents=True, exist_ok=True)
     st = RunStatus(root)
@@ -1574,7 +1599,7 @@ PILOT_RULE = {"budget_env_steps": 8000,           # keepall with the careful int
               "fallback_final_min": 0.50, "fallback_cap": 40000,  # none: hardest one still >= 50 %, cap 40 000
               "budget_target": 0.50,              # budget B: where keepall-intermediate is closest to 50 %
               "budgets": list(range(2000, 20001, 2000))}
-PRUNE_ROOTS = ("final_twins", "extension", "phase3", "utd_pilot")   # runs/<name>: the only default roots whose checkpoints are pruned
+PRUNE_ROOTS = ("final_twins", "extension", "phase3", "utd_pilot", "phase4")   # runs/<name>: the only default roots whose checkpoints are pruned
 PRUNE_MARKER = ".prune_scored_ok"                 # any other root needs this file to allow pruning
 
 
@@ -2405,6 +2430,341 @@ def cmd_utd_all(args):
     return 1 if st.warnings else 0
 
 
+# ===================================================================== phase 4 of the extension study
+P4_FROM = ("X1_careless", "Y1_careless", ["operators", "demos", "eval_grid.json"])   # from phase 3's root (--source)
+P4_TWIN = ("Y1_careless", "Y2_careful", ["operators", "demos", "eval_grid.json"])
+P4_NO_IMITATION = ("Y1_careless", "Y3_no_imitation", ["operators", "demos", "eval_grid.json"])   # without imitation
+P4_SMOKE_GATING = ("asks-ctrl", "random-ctrl", "bc-cap", "aqi-ctrl-cap")   # smoke arms whose checks gate Y1
+P4_MASK = ("Y1_careless", "Y4_mask", ["operators", "demos", "eval_grid.json"])   # the Bernoulli mask
+P4_UPDATE_RATE = ("Y1_careless", "Y5_update_rate", ["operators", "demos", "eval_grid.json"])   # the update rate
+P4_SMOKE_GRADING = ("reweight", "outcome")     # smoke arms of Y3_no_imitation: checked, never gating
+P4_SMOKE_ENSEMBLE = ("ens-g20", "ens-nomask")  # smoke arms of Y5_update_rate and Y4_mask: checked, never gating
+P4_UPDATES = {"hilserl-g5": 5, "ens-g5": 5, "hilserl-g10": 10, "ens-g10": 10,   # critic updates per environment
+              "hilserl-g20": 20, "ens-g20": 20}                                 # step online (every other arm: 2)
+P4_MASK_P = {"ens-p07": 0.7, "asks-ctrl-p07": 0.7,                    # the Bernoulli mask's keep probability
+             "ens-nomask": 1.0, "asks-ctrl-nomask": 1.0}              # (1.0 = no mask; every other ensemble 0.8)
+P4_NOMASK = tuple(a for a, v in P4_MASK_P.items() if v == 1.0)       # arms without the Bernoulli mask
+P4_KEEP_LAST = 3                               # checkpoints kept after scoring: the three behind success at B
+P4_CAPPED = ("bc-cap", "bc-discard-cap", "bc-random-cap", "aqi-ctrl-cap")      # arms with the temperature limit
+P4_CONTROLLED = {"asks-ctrl": 0.10, "random-ctrl": 0.05, "aqi-ctrl-cap": 0.10,   # arms with the controller: start rate
+                 "aqi-ctrl": 0.10, "asks-ctrl-nomask": 0.10, "asks-ctrl-p07": 0.10}
+P4_T_LIMIT, P4_T_TOL = 0.01, 0.0101
+P4_RATE_BOUNDS = (0.005, 0.5)
+
+
+def p4_source(args):
+    """Phase 3's root: --source, else runs/phase3 in this clone. None if neither has X1_careless."""
+    for c in [getattr(args, "source", None), REPO / "runs" / "phase3"]:
+        if c and (Path(c) / P4_FROM[0] / "operators").is_dir():
+            return Path(c).resolve()
+    return None
+
+
+def p4_smoke_checks(camp):
+    """[(check, ok, detail)] of the phase-4 smoke: the temperature limit and the operator-time controller are applied
+    as configured. The first five gate the main campaign (cmd_phase4_all); the others only warn. The smoke's runs of
+    Y3_no_imitation's, Y4_mask's and Y5_update_rate's arms (P4_SMOKE_GRADING, P4_SMOKE_ENSEMBLE) never gate: only the last checks
+    look at them."""
+    camp = Path(camp)
+    ck = camp / "checkpoints"
+    cells = sorted(d.name for d in ck.iterdir() if d.is_dir()) if ck.exists() else []
+    done_all = [c for c in cells if (ck / c / ".done").exists()]
+    done = [c for c in done_all if c.split("_")[0] in P4_SMOKE_GATING]
+    cfg = load_yaml(config_path(camp.name))
+    gating_arms = [m for m in (cfg.get("methods") or []) if m in P4_SMOKE_GATING]
+    planned = planned_cells(camp.name) * len(gating_arms) // max(1, len(cfg.get("methods") or []))
+    out = [("every run finished", len(done) == planned and len(done) > 0, f"{len(done)} of {planned}")]
+    capped = [c for c in done if c.split("_")[0] in P4_CAPPED]
+    rep_bad, over, binds = [], [], []
+    for c in capped:
+        rows = [r for r in _jsonl(ck / c / "learner_metrics.jsonl") if r.get("phase") == "online"]
+        lim = {r.get("temperature_max") for r in rows}
+        if not rows or lim != {P4_T_LIMIT}:
+            rep_bad.append(f"{c}: {sorted(map(str, lim)) or 'no online rows'}")
+        temps = [v for r in rows for k, v in (r.get("metrics") or {}).items()
+                 if k.split("/")[-1] == "temperature" and isinstance(v, (int, float))]
+        if not temps or max(temps) > P4_T_TOL:
+            over.append(f"{c}: {max(temps) if temps else 'none logged'}")
+        elif max(temps) >= 0.0099:
+            binds.append(c)
+    out.append(("the learner reports the temperature limit (0.01) in every limited run", not rep_bad and bool(capped),
+                "; ".join(rep_bad) or f"{len(capped)} runs"))
+    out.append(("the temperature never exceeds the limit", not over and bool(capped), "; ".join(over) or "yes"))
+    ctrl = [c for c in done if c.split("_")[0] in P4_CONTROLLED]
+    bad = []
+    for c in ctrl:
+        start = P4_CONTROLLED[c.split("_")[0]]
+        rates = [float(e["query_rate"]) for e in _jsonl(camp / "aqi_logs" / f"{c}_actor" / "episodes.jsonl")
+                 if e.get("query_rate") is not None]
+        lo, hi = P4_RATE_BOUNDS
+        if not rates:
+            bad.append(f"{c}: no request rate logged")
+        elif abs(rates[-1] - start) <= 0.01 * start:
+            bad.append(f"{c}: the rate stayed at its start {start}")
+        elif min(rates) < lo - 1e-12 or max(rates) > hi + 1e-12:
+            bad.append(f"{c}: rate outside {lo}-{hi}")
+    out.append(("the controller moves the request rate (asking and random), within its bounds",
+                not bad and len(ctrl) >= 2, "; ".join(bad) or f"{len(ctrl)} runs"))
+    unc = [c for c in done_all if c.split("_")[0] not in P4_CAPPED]
+    leak = [c for c in unc if any(r.get("temperature_max") is not None
+                                  for r in _jsonl(ck / c / "learner_metrics.jsonl"))]
+    out.append(("no limit in the arms without it", not leak, ", ".join(leak) or "none"))
+    scored = [c for c in done_all if (camp / "eval_runs" / c / "cell.json").exists()]
+    out.append(("every run scored on the ruler", len(scored) == len(done_all) and len(done_all) > 0, f"{len(scored)}"))
+    out.append(("the limit binds in at least one run (temperature reached 0.0099)", bool(binds),
+                ", ".join(binds) or ("no: the limit was exceeded (above)" if over else
+                                     "not within the smoke's steps (the main campaign is longer)")))
+    div = sorted(p_.name for p_ in (camp / "diverged").glob("*.json")) if (camp / "diverged").exists() else []
+    out.append(("no divergence", not div, ", ".join(div) or "none"))
+    # Y3_no_imitation's two uses never run without imitation before: they finished, re-weighting put the score into the
+    # replay priority (q_int > 0 for some takeovers), the outcome filter dropped takeovers of failed episodes
+    gp = [m for m in (cfg.get("methods") or []) if m in P4_SMOKE_GRADING]
+    if gp:
+        bad = []
+        for arm in gp:
+            cs = [c for c in cells if c.split("_")[0] == arm]
+            if not cs or not all(c in done_all for c in cs):
+                bad.append(f"{arm}: not finished")
+                continue
+            segs = [s for c in cs for s in _jsonl(camp / "aqi_logs" / f"{c}_actor" / "segments.jsonl")]
+            if arm == "reweight" and not any((s.get("q_int_mean") or 0) > 0 for s in segs):
+                bad.append(f"reweight: no takeover with a score-based priority ({len(segs)} takeovers)")
+            if arm == "outcome" and not any(s.get("exclusion_reason") == "outcome_filter" for s in segs):
+                bad.append(f"outcome: no takeover dropped by the outcome filter ({len(segs)} takeovers)")
+        out.append(("Y3_no_imitation's re-weighting and outcome filter ran and acted (not gating)", not bad,
+                    "; ".join(bad) or "yes"))
+    # the two critic settings: the learner made 20 critic updates per step online in ens-g20 (2 elsewhere), the
+    # critics of ens-nomask trained on every transition (mask share 1.0) while a masked ensemble kept about 0.8
+    ep = [m for m in (cfg.get("methods") or []) if m in P4_SMOKE_ENSEMBLE]
+    if ep:
+        bad = []
+        for arm in ep:
+            cs = [c for c in cells if c.split("_")[0] == arm]
+            if not cs or not all(c in done_all for c in cs):
+                bad.append(f"{arm}: not finished")
+                continue
+            rows = [r for c in cs for r in _jsonl(ck / c / "learner_metrics.jsonl") if r.get("phase") == "online"]
+            cta = {r.get("cta_ratio") for r in rows}
+            want = P4_UPDATES.get(arm, 2)
+            if not rows or cta != {want}:
+                bad.append(f"{arm}: critic updates per step {sorted(map(str, cta)) or 'not logged'}, expected {want}")
+            if arm in P4_NOMASK:
+                fr = [v for r in rows for k, v in (r.get("metrics") or {}).items()
+                      if k.split("/")[-1] == "critic_bootstrap_frac" and isinstance(v, (int, float))]
+                if not fr or min(fr) < 0.999:
+                    bad.append(f"{arm}: mask share {min(fr) if fr else 'not logged'}, expected 1.0")
+        masked = [c for c in done_all if c.split("_")[0] in ("asks-ctrl", "random-ctrl", "aqi-ctrl-cap", "bc-cap",
+                                                             "reweight", "outcome", "ens-g20")]
+        fr = [v for c in masked for r in _jsonl(ck / c / "learner_metrics.jsonl") if r.get("phase") == "online"
+              for k, v in (r.get("metrics") or {}).items()
+              if k.split("/")[-1] == "critic_bootstrap_frac" and isinstance(v, (int, float))]
+        if fr and not 0.7 <= sum(fr) / len(fr) <= 0.9:
+            bad.append(f"masked ensembles: mean mask share {sum(fr) / len(fr):.3f}, expected about 0.8")
+        out.append(("the critic settings applied: 20 critic updates per step, no mask (not gating)", not bad,
+                    "; ".join(bad) or "yes"))
+    # the critics' bias on the ruler (eval.q_bias): recorded in every scored run (a failure only switches it off)
+    if cfg.get("eval", {}).get("q_bias"):
+        cjs = {c: _json(camp / "eval_runs" / c / "cell.json") or {} for c in scored}
+        miss = [c for c in scored if not cjs[c].get("q_bias_per_checkpoint") or not cjs[c].get("q_bias_complete")]
+        out.append(("the ruler recorded the critics' bias in every scored run (not gating)", not miss and bool(scored),
+                    ", ".join(miss) or f"{len(scored)} runs"))
+    return out
+
+
+P4_GATE = 5        # the first P4_GATE smoke checks gate the main campaign
+
+
+def cmd_phase4_report(args):
+    """examples/phase4_analysis.py on the phase-4 root -> <results>/PHASE4_REPORT.md (+ csv, json)."""
+    root = Path(args.root)
+    out = Path(getattr(args, "results", None) or default_results(root))
+    src = p4_source(args)
+    cmd = [sys.executable, str(HERE / "phase4_analysis.py"), "--root", str(root), "--out", str(out)]
+    if src:
+        cmd += ["--ref", str(src)]
+    sampled = Path(str(root) + "_sampled")
+    if (sampled / "jobs.json").exists():
+        cmd += ["--sampled", str(out / "sampled")]
+    return sh(cmd, log=root / "phase4_report.log", sim_env=False)
+
+
+def cmd_phase4_sampled(args):
+    """The sampled-action test (examples/sampled_ruler.py --study phase4) on phase 4's end checkpoints, then its
+    report into <results>/sampled. Its folder is <root>_sampled (never inside the root, which it only reads)."""
+    root = Path(args.root).resolve()
+    sroot = Path(str(root) + "_sampled")
+    out = Path(getattr(args, "results", None) or default_results(Path(args.root))) / "sampled"
+    par = max(2, 2 * max(1, int(getattr(args, "parallel", 1) or 1)))
+    rc1 = sh([sys.executable, str(HERE / "sampled_ruler.py"), "run", "--study", "phase4", "--source", str(root),
+              "--root", str(sroot), "--parallel", str(par)], log=Path(args.root) / "phase4_sampled.log", sim_env=False)
+    rc2 = sh([sys.executable, str(HERE / "sampled_ruler.py"), "report", "--study", "phase4", "--root", str(sroot),
+              "--results", str(out)], log=Path(args.root) / "phase4_sampled_report.log", sim_env=False)
+    return rc1 or rc2
+
+
+def cmd_phase4_all(args):
+    """Phase 4 in one go, unattended: check; phase 3's inputs (operators, demonstrations, ruler of X1_careless,
+    copied and checked by hash; without them nothing trains); stage 0 (tests; the hex orientation limits copied from
+    phase 3); the smoke Y_smoke (the temperature limit and the controller applied as configured; if not, the main
+    campaign does not run); Y1_careless; its careful twin Y2_careful on the same inputs; the sampled-action test of
+    the end checkpoints; an interim phase-4 report; Y3_no_imitation (grading and the full method without imitation, on Y1's inputs); a
+    second interim report; Y4_mask (the Bernoulli mask at 0.7 and 1.0, on Y1's inputs); a third interim report;
+    Y5_update_rate (2, 5, 10 and 20 critic updates per step, two critics and the ensemble, on Y1's inputs); the
+    phase-4 analysis (with phase 3's runs as references), report, plots. A run that crashed
+    or diverged is retrained once; scored checkpoints are pruned to the best window and the last three. Never pushes."""
+    root = Path(args.root)
+    root.mkdir(parents=True, exist_ok=True)
+    st = RunStatus(root)
+    st.decisions["mode"] = "unattended: no step waits for a person; failures are recorded and the run goes on"
+    stop = threading.Event()
+
+    def beat():
+        while not stop.wait(max(0.1, float(getattr(args, "push_every_h", 6.0))) * 3600.0):
+            _refresh(args, st, False)
+
+    threading.Thread(target=beat, daemon=True).start()
+    _step(st, "check", cmd_check, _ns(args))
+    mode = getattr(args, "wandb", None) or ("online" if wandb_logged_in() else "offline")
+    st.decisions["W&B"] = mode
+    # ---- phase 3's inputs: every phase-4 run pairs with phase 3's runs by operator and seed
+    src = p4_source(args)
+    if src is None:
+        st.decisions["inputs"] = ("NOT RUN: phase 3's root (with X1_careless/operators) was not found; pass --source "
+                                  "<phase 3's runs/phase3>. Without its operators, demonstrations and ruler the runs "
+                                  "would not pair with phase 3's. Needs a person.")
+        st.warnings.append("phase 3's inputs not found: nothing trained")
+        stop.set()
+        st.state = "stopped: no phase-3 inputs"
+        _refresh(args, st, False)
+        print(f"\n[all] {st.state}; see {root / 'RUN_STATUS.md'}", flush=True)
+        return 2
+    s_from, d_to, items = P4_FROM
+    ok, msg = copy_inputs(src / s_from, root / d_to, items)
+    st.decisions["inputs"] = f"{msg} (phase 3's root: {src})"
+    if not ok:
+        st.warnings.append(f"phase 3's inputs could not be copied: {msg}; nothing trained")
+        stop.set()
+        st.state = "stopped: phase-3 inputs differ"
+        _refresh(args, st, False)
+        return 2
+    st.decisions["task"] = ("phase 3's task (hex peg from the wider start range), its 3 experts + 3 intermediates, "
+                            "demonstrations and ruler; the temperature limit (0.01) and the operator-time controller "
+                            "(target 25 %)")
+    # ---- stage 0: tests here; the hex orientation limits are phase 3's (its runs trained with them)
+    lim_src, lim = src / "stage0" / "limits.json", root / "stage0" / "limits.json"
+    if lim_src.exists() and not lim.exists():
+        lim.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(lim_src, lim)
+    have = set((json.loads(lim.read_text(encoding="utf-8")).get("limits") or {}) if lim.exists() else {})
+    st.decisions["stage 0"] = (f"hex orientation limits copied from {lim_src} (phase 3); tests run here" if "hex" in have
+                               else "no phase-3 limits for the hex peg: measured here")
+    _step(st, "stage0", cmd_stage0, _ns(args, skip_tests=False, skip_operator_test=True, skip_sweep="hex" in have,
+                                       episodes=30, sweep_episodes=10))
+    _refresh(args, st, False)
+    run_kw = dict(wandb=mode, dry=False, keep_going=True, without_active=True, allow_orig=False, score_as_is=True,
+                  port_base=int(getattr(args, "port_base", 6500)))
+    par = max(1, int(getattr(args, "parallel", 2) or 2))
+    st.decisions["side by side"] = f"{par} run(s) at a time"
+
+    def campaign(name, note):
+        shape = switches(load_yaml(config_path(name)))["peg_shape"]
+        dl = read_limits(root, shape) is None
+        if dl:
+            st.decisions[f"limits {name}"] = f"no stage-0 limits for {shape}: shape defaults"
+        _step(st, f"run {name}", cmd_run, _ns(args, names=[name], parallel=par, extra=[], default_limits=dl,
+                                              **run_kw), note=note)
+        crashed = crashed_cells(root / name)
+        if crashed:
+            st.decisions[f"retry {name}"] = (f"{len(crashed)} crashed or diverged run(s) retrained once from scratch: "
+                                             f"{', '.join(crashed)}")
+            _step(st, f"retry {name}", cmd_run, _ns(args, names=[name], parallel=par, extra=[],
+                                                    default_limits=dl, **run_kw))
+            left = crashed_cells(root / name)
+            if left:
+                st.warnings.append(f"{name}: still crashed or diverged after one retry, technical failures (their "
+                                   f"pairs are left out): {', '.join(left)}")
+        if prunable_root(root):
+            _n, _d, freed = prune_campaign(root / name, keep_last=P4_KEEP_LAST)
+            if _d:
+                st.decisions[f"prune {name}"] = f"{_d} scored checkpoints deleted, {freed / 2 ** 30:.1f} GB freed"
+        _refresh(args, st, False)
+
+    # ---- 1. smoke: the limit and the controller applied as configured
+    campaign("Y_smoke", "smoke: the temperature limit and the operator-time controller, 4 runs, 6 000 steps")
+    checks = p4_smoke_checks(root / "Y_smoke")
+    (root / "Y_smoke" / "SMOKE.md").write_text(
+        "# Smoke test (phase 4)\n\nThe first " + str(P4_GATE) + " checks gate the main campaign.\n\n"
+        "| check | ok | detail |\n|---|---|---|\n"
+        + "".join(f"| {c} | {'yes' if ok_ else 'NO'} | {d} |\n" for c, ok_, d in checks), encoding="utf-8")
+    bad = [c for c, ok_, _d in checks if not ok_]
+    gate = [c for c, ok_, _d in checks[:P4_GATE] if not ok_]
+    st.decisions["smoke"] = "all checks passed" if not bad else "failed checks: " + "; ".join(bad)
+    if bad:
+        st.warnings.append("smoke: " + "; ".join(bad) + " (Y_smoke/SMOKE.md)"
+                           + ("" if gate else "; the main campaign runs anyway"))
+    # ---- 2. the main campaign and its careful twin, unless the smoke shows the changes are not applied
+    if gate:
+        st.decisions["Y1_careless"] = ("NOT RUN: the smoke shows that the temperature limit or the controller is not "
+                                       "applied as configured, or no smoke run finished (Y_smoke/SMOKE.md): the main "
+                                       "campaign would not test them. Needs a person: " + "; ".join(gate))
+        st.warnings.append("Y1_careless and Y2_careful not run: a gating smoke check failed")
+    else:
+        campaign("Y1_careless", "main campaign: 7 arms x 6 operators x 2 seeds, fixed budget 20 000 steps")
+        s_from, d_to, items = P4_TWIN
+        ok, msg = copy_inputs(root / s_from, root / d_to, items)
+        st.decisions["twin inputs"] = msg
+        if ok:
+            campaign(d_to, "careful twin of Y1_careless: imitate all with the limit, the same inputs")
+        else:
+            st.warnings.append(f"Y2_careful skipped: {msg}")
+        # ---- 3. the sampled-action test of the end checkpoints (no training, ruler only)
+        _step(st, "sampled test", cmd_phase4_sampled, _ns(args),
+              note="end checkpoints of Y1/Y2 with the most likely and with sampled actions, ruler poses and "
+                   "training starts")
+        # ---- 4. an interim report (Q1-Q4 are complete here), then grading and the full method without imitation
+        _step(st, "phase4 report (interim)", cmd_phase4_report, _ns(args),
+              note="Q1-Q4 complete; Q5 and Q6 wait for Y3_no_imitation")
+        s_from, d_to, items = P4_NO_IMITATION
+        ok, msg = copy_inputs(root / s_from, root / d_to, items)
+        st.decisions["no-imitation inputs"] = msg
+        if ok:
+            campaign(d_to, "grading and the full method without imitation: 6 arms x 6 operators x 2 seeds, Y1's keepall "
+                           "and asks-ctrl as references")
+        else:
+            st.warnings.append(f"Y3_no_imitation skipped: {msg}")
+        # ---- 5. a second interim report (Q5 and Q6 complete), then the Bernoulli mask on Y1's inputs
+        _step(st, "phase4 report (interim 2)", cmd_phase4_report, _ns(args),
+              note="Q1-Q6 complete; Q8 waits for Y4_mask, Q7 for Y5_update_rate")
+        s_from, d_to, items = P4_MASK
+        ok, msg = copy_inputs(root / s_from, root / d_to, items)
+        st.decisions["mask inputs"] = msg
+        if ok:
+            campaign(d_to, "the Bernoulli mask at 0.7 and without it (1.0), the ensemble alone and asking: "
+                           "4 arms x 6 operators x 2 seeds, Y1's keepall and asks-ctrl as the 0.8 level")
+        else:
+            st.warnings.append(f"Y4_mask skipped: {msg}")
+        # ---- 6. a third interim report (Q8 complete), then the update rate on Y1's inputs (the slow runs last)
+        _step(st, "phase4 report (interim 3)", cmd_phase4_report, _ns(args),
+              note="Q1-Q6 and Q8 complete; Q7 waits for Y5_update_rate")
+        s_from, d_to, items = P4_UPDATE_RATE
+        ok, msg = copy_inputs(root / s_from, root / d_to, items)
+        st.decisions["update-rate inputs"] = msg
+        if ok:
+            campaign(d_to, "the update rate: 2, 5, 10 and 20 critic updates per step for two critics and the ensemble, "
+                           "7 arms x 6 operators x 2 seeds, Y1's keepall as the ensemble at 2")
+        else:
+            st.warnings.append(f"Y5_update_rate skipped: {msg}")
+    # ---- 7. analysis
+    _step(st, "phase4 report", cmd_phase4_report, _ns(args))
+    _step(st, "report", cmd_report, _ns(args, names=[]))
+    _step(st, "plots", cmd_plots, _ns(args, names=[]))
+    stop.set()
+    st.state = "finished" + (" with warnings" if st.warnings else "")
+    _refresh(args, st, False)
+    print(f"\n[all] {st.state}; see {root / 'RUN_STATUS.md'} and the results folder", flush=True)
+    return 1 if st.warnings else 0
+
+
 # ===================================================================== main
 def build_parser():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -2458,12 +2818,16 @@ def build_parser():
                     help="push the results folder to the branch --branch of the origin remote after every step")
     al.add_argument("--branch", default="study-results")
     al.add_argument("--push_every_h", type=float, default=6.0, help="also refresh/push every N hours")
+    al.add_argument("--source", default=None,
+                    help="phase4: phase 3's finished root (its inputs and reference runs), e.g. <clone>/runs/phase3")
     sc = sub.add_parser("screen", help="extension: operator screen of the candidate tasks and the screen rule (CPU)")
     sc.add_argument("--episodes", type=int, default=SCREEN_EPISODES)
     sub.add_parser("decide", help="extension: the main-study task from the pilots (rule fixed in PILOT_RULE)")
     sub.add_parser("phase3report", help="phase3: per-run measures and the fixed contrasts (examples/phase3_analysis.py)")
     sub.add_parser("utdreport", help="utd: the update-ratio pilot's measures and contrasts "
                                      "(examples/utd_pilot_analysis.py)")
+    p4r = sub.add_parser("phase4report", help="phase4: measures, contrasts and readings (examples/phase4_analysis.py)")
+    p4r.add_argument("--source", default=None, help="phase 3's root (the reference runs)")
     pr = sub.add_parser("prune", help="delete checkpoints that scored runs no longer need (runs/final_twins, "
                                       "runs/extension, or a root with .prune_scored_ok)")
     pr.add_argument("names", nargs="*", help="settings or groups; default all")
@@ -2481,7 +2845,8 @@ def main(argv=None):
     rc = {"check": cmd_check, "stage0": cmd_stage0, "plan": cmd_plan, "run": cmd_run, "audit": cmd_audit,
           "report": cmd_report, "plots": cmd_plots, "rulercheck": cmd_rulercheck, "export": cmd_export,
           "all": cmd_all, "screen": cmd_screen, "decide": cmd_decide, "prune": cmd_prune,
-          "phase3report": cmd_phase3_report, "utdreport": cmd_utd_report}[args.cmd](args)
+          "phase3report": cmd_phase3_report, "utdreport": cmd_utd_report,
+          "phase4report": cmd_phase4_report}[args.cmd](args)
     if args.cmd in ("check", "stage0", "run", "audit", "report", "plots", "rulercheck", "screen",
                     "decide") and auto_export(args):
         export_results(args)

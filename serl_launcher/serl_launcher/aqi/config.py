@@ -180,6 +180,24 @@ class AQIConfig:
     # at a matched intervention rate. 0 = off.
     random_request_rate: float = 0.0
     random_request_seed: int = 0          # RNG seed for the random trigger
+    # Operator-time controller (phase 4 of the extension study). A fixed rate
+    # does not fix the operator's time: a request stays up until it is
+    # answered, answers can be long, and the quantile window also holds the
+    # steps in which the operator drives, so the operator's share of the steps
+    # follows the task and the training stage. With a target set, the gate
+    # adapts the rate it uses
+    # -- query_target_rate (asking) or random_request_rate (random requests),
+    # whose configured value is the start -- after the warm-up, every step:
+    #     log r <- log r + query_rate_gain * (target - m),
+    # m = moving average of "the operator drives" over ~query_rate_horizon
+    # steps, r kept within [query_rate_min, query_rate_max]. The same rule
+    # for both arms gives both about the same operator time, so comparing
+    # them tests timing. None = off (the fixed rate, as before).
+    query_target_operator_share: Optional[float] = None
+    query_rate_gain: float = 0.005
+    query_rate_horizon: int = 1000
+    query_rate_min: float = 0.005
+    query_rate_max: float = 0.5
 
     # ------------------------------------------------------------------
     # Force / torque risk (S5.4):
@@ -437,6 +455,26 @@ class AQIConfig:
             "query_target_rate must be in (0, 1) or None")
         assert int(self.query_quantile_window) >= 1, (
             "query_quantile_window must be >= 1")
+        if self.query_target_operator_share is not None:
+            assert 0.0 < self.query_target_operator_share < 1.0, (
+                "query_target_operator_share must be in (0, 1) or None")
+            assert self.query_rate_gain > 0.0, "query_rate_gain must be > 0"
+            assert int(self.query_rate_horizon) >= 1, (
+                "query_rate_horizon must be >= 1")
+            assert 0.0 < self.query_rate_min <= self.query_rate_max < 1.0, (
+                "need 0 < query_rate_min <= query_rate_max < 1")
+            if self.active_on:
+                assert ((self.query_target_rate is not None)
+                        != (self.random_request_rate > 0.0)), (
+                    "the operator-time controller adapts one rate: set either "
+                    "query_target_rate (asking) or random_request_rate "
+                    "(random requests), not both and not neither")
+                start = (self.query_target_rate
+                         if self.query_target_rate is not None
+                         else self.random_request_rate)
+                assert self.query_rate_min <= start <= self.query_rate_max, (
+                    "the start rate (query_target_rate or random_request_rate) "
+                    "must lie within [query_rate_min, query_rate_max]")
         if self.active_on:
             assert (set(self.trigger_terms) - {"cost"}
                     or self.random_request_rate > 0.0

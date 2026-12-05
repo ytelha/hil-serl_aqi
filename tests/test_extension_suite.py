@@ -110,7 +110,7 @@ def test_imitation_and_filter_flags_of_the_new_arms():
 def test_quality_gamma_is_a_trainer_flag_and_absent_from_older_configs():
     text = (REPO / "examples" / "train_aqi_rlpd.py").read_text(encoding="utf-8")
     assert 'flags.DEFINE_float("quality_gamma"' in text
-    assert "quality_gamma" in rc.ARM_KEYS and rc._AQI_FLAG_SPEC[-1] == ("quality_gamma", "val")
+    assert "quality_gamma" in rc.ARM_KEYS and ("quality_gamma", "val") in rc._AQI_FLAG_SPEC
     old = _parse(FINAL / "F2_standard.yaml")
     for arm in old.methods.split(","):
         for cmd in _cmds(old, arm):

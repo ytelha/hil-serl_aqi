@@ -1,5 +1,9 @@
 # Extension study, phase 3: the main study on the harder task
 
+> **3 December 2026:** phase 3 has run. Phase 4 ([extension_phase4.md](extension_phase4.md)) trains on its inputs
+> again, with SAC's temperature limited in the imitation arms and an operator-time controller for asking and random
+> requests. Phase 4 reads this phase's runs as references, so keep `runs/phase3/`.
+
 Phases 0–2 ([extension_study.md](extension_study.md)) chose the task of the main study: the hex peg from the wider
 start range (`hexwide`). Phase 3 runs the main study there, on the second training machine, unattended and in one go:
 
