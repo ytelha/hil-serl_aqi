@@ -1,5 +1,8 @@
 # E2HiL with the inconsistent operator
 
+<!-- status-2026-11-27 -->
+> **Not run as planned.** The small CLAIX campaign failed technically on 5 Nov (rendering stall, no result) and the comprehensive campaign of § 3 never ran. E2HiL ran instead in the comprehensive study's part B (20 % careless experts: the same success as the ensemble keeping everything, slower), and it is in phase 3 with HIL-SERL, careless and careful operators, plus a mask-only arm ([extension_phase3.md](extension_phase3.md)).
+
 **Question.** E2HiL (Deng et al., RA-L 2026; [e2hil_baseline.md](e2hil_baseline.md)) drops the batch states
 whose estimated influence on the policy entropy is extreme. Does that selection cope with an operator who is
 sometimes careless better than plain HIL-SERL? The operator is the inconsistent operator of

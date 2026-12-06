@@ -1,0 +1,693 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>HIL-SERL Step Explorer</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: a control-room schematic. One wide diagram with a stage reader beside it, then two instrument panels
+   (timing, scores) and a storage table. Petrol = actor, indigo = learner, amber = the operator, slate = data. */
+:root {
+  --bg: #f2f5f6; --panel: #ffffff; --ink: #14212b; --ink2: #4f5d68; --ink3: #7a8892; --line: #d3dce2;
+  --actor: #00727f; --learner: #4b47b8; --operator: #a85a00; --data: #3c6a8a; --hl: #e3f1f2; --hl2: #ebeafb;
+  --warn: #b3261e; --good: #1f7a4d; --chip: #e9eef1;
+  --f-head: "IBM Plex Sans Condensed", "Arial Narrow", "Segoe UI", sans-serif;
+  --f-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0e151a; --panel: #141e25; --ink: #e2e9ee; --ink2: #9fadb7; --ink3: #74838e; --line: #2a3842;
+  --actor: #3db7c2; --learner: #a09cf4; --operator: #f0a64c; --data: #7fb1d4; --hl: #17323a; --hl2: #24223f;
+  --warn: #f28b82; --good: #6fd39f; --chip: #1c2a33; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #0e151a; --panel: #141e25; --ink: #e2e9ee; --ink2: #9fadb7; --ink3: #74838e; --line: #2a3842;
+  --actor: #3db7c2; --learner: #a09cf4; --operator: #f0a64c; --data: #7fb1d4; --hl: #17323a; --hl2: #24223f;
+  --warn: #f28b82; --good: #6fd39f; --chip: #1c2a33; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.5; }
+.wrap { max-width: 1240px; margin: 0 auto; padding-block: 28px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1, h2, h3 { font-family: var(--f-head); text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(28px, 4vw, 40px); font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: 24px; font-weight: 600; }
+h3 { font-size: 17px; font-weight: 600; }
+p { margin: 0; max-width: 72ch; }
+code, .mono { font-family: var(--f-mono); font-size: 0.88em; }
+.lede { color: var(--ink2); margin-top: 8px; font-size: 16px; }
+header .words { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.word { background: var(--chip); border-radius: 6px; padding: 6px 10px; font-size: 13px; max-width: 100%; }
+.word b { font-family: var(--f-head); font-weight: 600; }
+section { margin-top: 40px; display: grid; gap: 14px; }
+.sec-head { display: grid; gap: 6px; }
+.sec-head p { color: var(--ink2); }
+.controls { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: flex-end; }
+.ctl { display: grid; gap: 4px; min-width: 0; }
+.ctl > span { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink3); font-weight: 600; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--panel); }
+.seg button { font: inherit; font-size: 13px; border: 0; background: transparent; color: var(--ink); padding: 6px 11px; cursor: pointer; border-right: 1px solid var(--line); }
+.seg button:last-child { border-right: 0; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--panel); }
+.seg button:disabled { color: var(--ink3); cursor: not-allowed; }
+button:focus-visible, input:focus-visible, select:focus-visible, li:focus-visible { outline: 2px solid var(--actor); outline-offset: 2px; }
+.explorer { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 960px) { .explorer { grid-template-columns: minmax(0, 1fr); } }
+.board { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px; overflow-x: auto; }
+.board svg { display: block; width: 100%; min-width: 640px; height: auto; }
+.zone { fill: var(--bg); stroke: var(--line); }
+.zlabel { font-family: var(--f-head); font-size: 13px; font-weight: 600; letter-spacing: 0.08em; fill: var(--ink3); }
+.node rect { fill: var(--panel); stroke: var(--line); stroke-width: 1.4; rx: 7; transition: stroke 0.2s, fill 0.2s; }
+.node .nt { font-family: var(--f-head); font-size: 15px; font-weight: 600; fill: var(--ink); }
+.node .ns { font-size: 12px; fill: var(--ink2); }
+.node rect.tag, .node.on rect.tag { stroke: none; }
+.node.actor .tag { fill: var(--actor); } .node.learner .tag { fill: var(--learner); }
+.node.operator .tag { fill: var(--operator); } .node.data .tag { fill: var(--data); }
+.node.on rect { stroke: var(--ink); stroke-width: 2.4; fill: var(--hl); }
+.node.learner.on rect { fill: var(--hl2); }
+.node.dim { opacity: 0.32; }
+.edge { fill: none; stroke: var(--ink3); stroke-width: 1.6; opacity: 0.55; }
+.edge.on { stroke: var(--ink); stroke-width: 2.6; opacity: 1; stroke-dasharray: 7 5; animation: flow 0.9s linear infinite; }
+.edge.dim { opacity: 0.12; }
+.edge.dash { stroke-dasharray: 3 4; }
+@keyframes flow { to { stroke-dashoffset: -24; } }
+.arrowhead { fill: var(--ink3); }
+#packet { fill: var(--operator); stroke: var(--panel); stroke-width: 2; }
+.reader { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: grid; gap: 12px; min-width: 0; }
+.nav { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn { font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 7px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
+.btn.primary { background: var(--ink); color: var(--panel); border-color: var(--ink); }
+.card { border-left: 4px solid var(--actor); padding: 2px 0 2px 12px; display: grid; gap: 8px; min-width: 0; }
+.card.learner { border-left-color: var(--learner); } .card.link { border-left-color: var(--data); }
+.card .who { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 600; color: var(--ink3); }
+.card .body { font-size: 14.5px; } .card .body p + p { margin-top: 6px; }
+.card .code { font-family: var(--f-mono); font-size: 12px; color: var(--ink2); overflow-wrap: anywhere; }
+ol.stages { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; max-height: 360px; overflow-y: auto; }
+ol.stages li { font-size: 13px; padding: 5px 8px; border-radius: 6px; cursor: pointer; display: grid; grid-template-columns: 26px 1fr; gap: 4px; }
+ol.stages li .n { font-family: var(--f-mono); color: var(--ink3); font-variant-numeric: tabular-nums; }
+ol.stages li.group { cursor: default; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink3); font-weight: 600; padding-top: 8px; display: block; }
+ol.stages li.cur { background: var(--hl); font-weight: 600; }
+ol.stages li.learner.cur { background: var(--hl2); }
+.instrument { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px; }
+@media (max-width: 860px) { .instrument { grid-template-columns: minmax(0, 1fr); } }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; min-width: 0; display: grid; gap: 10px; }
+canvas { width: 100%; display: block; }
+.readouts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.ro { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; display: grid; gap: 2px; }
+.ro .k { font-size: 12px; color: var(--ink2); }
+.ro .v { font-family: var(--f-mono); font-size: 20px; font-variant-numeric: tabular-nums; }
+.ro .s { font-size: 11px; color: var(--ink3); }
+.note { font-size: 12.5px; color: var(--ink2); }
+.pill { display: inline-block; font-size: 11px; font-weight: 600; border-radius: 99px; padding: 1px 8px; border: 1px solid currentColor; }
+.pill.meas { color: var(--good); } .pill.assume { color: var(--operator); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--ink2); }
+.legend i { display: inline-block; width: 18px; height: 3px; vertical-align: middle; margin-right: 6px; border-radius: 2px; }
+input[type="range"] { width: 100%; accent-color: var(--actor); }
+.slider { display: grid; gap: 2px; min-width: 200px; }
+.slider label { font-size: 12px; color: var(--ink2); display: flex; justify-content: space-between; gap: 8px; }
+.slider output { font-family: var(--f-mono); color: var(--ink); }
+.verdict { font-family: var(--f-head); font-size: 18px; font-weight: 600; }
+.verdict.keep { color: var(--good); } .verdict.drop { color: var(--warn); }
+.tablewrap { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; min-width: 720px; }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--f-head); font-weight: 600; font-size: 13px; color: var(--ink2); background: var(--bg); }
+tr:last-child td { border-bottom: 0; }
+td.num { font-family: var(--f-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+footer { margin-top: 40px; color: var(--ink3); font-size: 12.5px; display: grid; gap: 4px; }
+@media (prefers-reduced-motion: reduce) { .edge.on { animation: none; } }
+</style>
+
+<div class="wrap">
+<header>
+  <h1>HIL-SERL Step Explorer</h1>
+  <p class="lede">Follow one environment step of AQI-HIL-SERL from the camera image to a gradient update and back, for
+    each method, in both training loops. Every stage names the line of code it describes.</p>
+  <div class="words" aria-label="Terms">
+    <span class="word"><b>Environment step</b> one action, 0.1 s of simulated time</span>
+    <span class="word"><b>Episode</b> reset to insertion, at most 300 steps</span>
+    <span class="word"><b>Gradient step</b> one Adam update of one network on 256 transitions</span>
+    <span class="word"><b>Learner step</b> cta_ratio − 1 critic steps + 1 critic, actor and temperature step</span>
+    <span class="word"><b>Update ratio U</b> learner steps per environment step</span>
+  </div>
+</header>
+
+<section id="follow" aria-labelledby="h-follow">
+  <div class="sec-head">
+    <h2 id="h-follow">Follow one step</h2>
+    <p>Choose a method, a loop and what happens in this step, then step through. The highlighted boxes and wires are
+      the ones the stage uses.</p>
+  </div>
+  <div class="controls">
+    <div class="ctl"><span>Method</span><div class="seg" id="c-method" role="group" aria-label="Method">
+      <button data-v="hilserl">HIL-SERL</button><button data-v="logged">Ensemble</button><button data-v="active">Asking</button><button data-v="quality">Grading</button><button data-v="aqi">AQI</button><button data-v="e2hil">E2HiL</button></div></div>
+    <div class="ctl"><span>What the score does</span><div class="seg" id="c-use" role="group" aria-label="Use of the score">
+      <button data-v="keep">Keep all</button><button data-v="discard">Discard 40 %</button><button data-v="reweight">Re-weight</button><button data-v="imitate">Imitate</button></div></div>
+    <div class="ctl"><span>Loop</span><div class="seg" id="c-loop" role="group" aria-label="Loop">
+      <button data-v="fixed">Fixed ratio (since 24 Oct)</button><button data-v="async">Asynchronous (Sep–Oct)</button></div></div>
+    <div class="ctl"><span>This step</span><div class="seg" id="c-sit" role="group" aria-label="Situation">
+      <button data-v="robot">Robot acts</button><button data-v="takeover">Operator takes over</button><button data-v="end">Last step of an episode</button></div></div>
+  </div>
+  <div class="explorer">
+    <div class="board">
+      <svg viewBox="0 0 1000 640" id="diagram" role="img" aria-label="Actor and learner processes with their data paths">
+        <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+        <rect class="zone" x="10" y="26" width="458" height="600" rx="12"/>
+        <rect class="zone" x="474" y="26" width="52" height="600" rx="12"/>
+        <rect class="zone" x="532" y="26" width="458" height="600" rx="12"/>
+        <text class="zlabel" x="24" y="50">ACTOR PROCESS · owns the simulator</text>
+        <text class="zlabel" x="546" y="50">LEARNER PROCESS · owns the buffers, trains</text>
+        <text class="zlabel" transform="translate(505 330) rotate(-90)" text-anchor="middle">agentlace · ZeroMQ · ports 5588/5589</text>
+        <g id="edges">
+          <path class="edge" id="e-obs" d="M132 160 L132 196" marker-end="url(#ah)"/>
+          <path class="edge" id="e-polgate" d="M232 242 L252 242" marker-end="url(#ah)"/>
+          <path class="edge" id="e-polop" d="M220 196 L262 160" marker-end="url(#ah)"/>
+          <path class="edge" id="e-gateop" d="M382 196 L382 160" marker-end="url(#ah)"/>
+          <path class="edge" id="e-exec" d="M252 112 L232 112" marker-end="url(#ah)"/>
+          <path class="edge" id="e-on" d="M32 128 L20 128 L20 484 L32 484" marker-end="url(#ah)"/>
+          <path class="edge" id="e-take" d="M232 150 L242 150 L242 496 L252 496" marker-end="url(#ah)"/>
+          <path class="edge" id="e-seg" d="M232 150 L242 150 L242 368 L252 368" marker-end="url(#ah)"/>
+          <path class="edge" id="e-segq" d="M352 412 L352 452" marker-end="url(#ah)"/>
+          <path class="edge" id="e-logA" d="M452 368 L462 368 L462 580 L452 580" marker-end="url(#ah)"/>
+          <path class="edge" id="e-upon" d="M132 516 L132 534 L490 534 L490 500 L552 500" marker-end="url(#ah)"/>
+          <path class="edge" id="e-upint" d="M452 470 L514 470 L514 430 L872 430 L872 452" marker-end="url(#ah)"/>
+          <path class="edge" id="e-bonsamp" d="M700 452 L700 396" marker-end="url(#ah)"/>
+          <path class="edge" id="e-bintsamp" d="M820 452 L820 396" marker-end="url(#ah)"/>
+          <path class="edge" id="e-sampcrit" d="M690 330 L690 292" marker-end="url(#ah)"/>
+          <path class="edge" id="e-sampact" d="M830 330 L830 292" marker-end="url(#ah)"/>
+          <path class="edge" id="e-critact" d="M752 236 L772 236" marker-end="url(#ah)"/>
+          <path class="edge" id="e-critpub" d="M652 180 L652 140" marker-end="url(#ah)"/>
+          <path class="edge" id="e-actpub" d="M872 180 L872 140" marker-end="url(#ah)"/>
+          <path class="edge" id="e-down" d="M640 102 L500 102 L500 306 L132 306 L132 288" marker-end="url(#ah)"/>
+          <path class="edge" id="e-ckpt" d="M972 236 L982 236 L982 580 L972 580" marker-end="url(#ah)"/>
+          <path class="edge dash" id="e-progress" d="M552 598 L452 598" marker-end="url(#ah)"/>
+        </g>
+        <g id="nodes"></g>
+        <circle id="packet" r="7" cx="-20" cy="-20"/>
+      </svg>
+    </div>
+    <div class="reader" aria-live="polite">
+      <div class="nav">
+        <button class="btn" id="b-prev" aria-label="Previous stage">◀ Back</button>
+        <button class="btn primary" id="b-next" aria-label="Next stage">Next ▶</button>
+        <button class="btn" id="b-play">Play all</button>
+      </div>
+      <div class="card" id="card"><div class="who" id="c-who"></div><h3 id="c-title"></h3><div class="body" id="c-body"></div><div class="code" id="c-code"></div></div>
+      <ol class="stages" id="stages" aria-label="Stages"></ol>
+    </div>
+  </div>
+</section>
+
+<section id="pace" aria-labelledby="h-pace">
+  <div class="sec-head">
+    <h2 id="h-pace">Who sets the pace</h2>
+    <p>The same code learns a different amount per environment step depending on the loop and the GPU. The chart
+      replays one minute of wall-clock time with the code's rules: the actor ships an episode at its end; with the
+      fixed ratio the actor waits for the learner and the learner never runs ahead of the data.</p>
+  </div>
+  <div class="controls">
+    <div class="ctl"><span>Machine</span><div class="seg" id="t-machine" role="group" aria-label="Machine">
+      <button data-v="laptop">First machine (laptop GPU)</button><button data-v="h100">Cluster H100</button><button data-v="custom">Custom</button></div></div>
+    <div class="ctl"><span>Loop</span><div class="seg" id="t-loop" role="group" aria-label="Loop">
+      <button data-v="async">Asynchronous</button><button data-v="fixed">Fixed ratio U = 1</button></div></div>
+    <div class="ctl"><span>Update cost</span><div class="seg" id="t-cost" role="group" aria-label="Update cost">
+      <button data-v="1">HIL-SERL / ensemble</button><button data-v="2">E2HiL (×2)</button></div></div>
+    <div class="ctl"><span>Critic updates per learner step</span><div class="seg" id="t-cta" role="group" aria-label="cta ratio">
+      <button data-v="2">2 (every campaign)</button><button data-v="20">20 (pilot, REDQ)</button></div></div>
+    <div class="slider" id="w-custom"><label for="t-speed">Custom learner speed <output id="o-speed">15</output></label><input type="range" id="t-speed" min="1" max="60" step="0.5" value="15"></div>
+    <div class="slider"><label for="t-sim">Simulator speed, unpaced <output id="o-sim">40</output></label><input type="range" id="t-sim" min="5" max="100" step="1" value="40"></div>
+  </div>
+  <div class="instrument">
+    <div class="panel">
+      <canvas id="tl" height="300" aria-label="Cumulative environment and learner steps over one minute"></canvas>
+      <div class="legend"><span><i style="background:var(--actor)"></i>environment steps (actor)</span><span><i style="background:var(--learner)"></i>learner steps</span><span>▲ episode shipped</span><span>○ weights sent to the actor</span></div>
+    </div>
+    <div class="panel">
+      <div class="readouts">
+        <div class="ro"><span class="k">learner steps per env step</span><span class="v" id="r-u"></span><span class="s">U</span></div>
+        <div class="ro"><span class="k">critic gradient steps per env step</span><span class="v" id="r-g"></span><span class="s">G = U × cta_ratio</span></div>
+        <div class="ro"><span class="k">actor gradient steps per env step</span><span class="v" id="r-a"></span><span class="s">one per learner step</span></div>
+        <div class="ro"><span class="k">env steps between weight updates</span><span class="v" id="r-lag"></span><span class="s">50 learner steps ÷ U</span></div>
+        <div class="ro"><span class="k">env steps per second</span><span class="v" id="r-env"></span><span class="s" id="r-env-s"></span></div>
+        <div class="ro"><span class="k">hours for 10 000 env steps</span><span class="v" id="r-h"></span><span class="s">training only, no ruler</span></div>
+      </div>
+      <p class="note" id="t-note"></p>
+      <p class="note"><span class="pill meas">measured</span> learner speed of the first machine (0.45 learner steps per
+        env step at 10 Hz) and of the H100 (2.6; E2HiL 1.3), from the asynchronous loop.
+        <span class="pill assume">assumed</span> the unpaced simulator speed, the cost of a critic-only update (half a
+        full one), 120-step episodes. The RTX 5090 of the second machine only ever ran the fixed ratio, so its
+        asynchronous speed was never measured: use Custom.</p>
+    </div>
+  </div>
+</section>
+
+<section id="score" aria-labelledby="h-score">
+  <div class="sec-head">
+    <h2 id="h-score">What a takeover's score changes</h2>
+    <p>Grading modes give every takeover one behavioural score B = z(ΔV) − z(T) − z(F<sub>peak</sub>) at the end of
+      its episode. Move the score to see what each use of it does with that takeover.</p>
+  </div>
+  <div class="controls">
+    <div class="slider"><label for="s-b">Score B of this takeover <output id="o-b">0.0</output></label><input type="range" id="s-b" min="-3" max="3" step="0.1" value="0.6"></div>
+    <div class="ctl"><span>Imitation γ</span><div class="seg" id="s-g" role="group" aria-label="gamma">
+      <button data-v="0">γ = 0 (bc arms)</button><button data-v="2">γ = 2 (default)</button></div></div>
+  </div>
+  <div class="instrument">
+    <div class="panel">
+      <canvas id="hist" height="210" aria-label="The last 200 scores with the discard line"></canvas>
+      <p class="note">An example window of the last 200 scores (illustration). Discard drops a takeover whose score is
+        below the 40 % line of this window; a dropped takeover still trains the critics, because its steps are in the
+        online buffer.</p>
+    </div>
+    <div class="panel">
+      <div class="readouts">
+        <div class="ro"><span class="k">discard 40 %</span><span class="verdict" id="r-drop"></span><span class="s" id="r-drop-s"></span></div>
+        <div class="ro"><span class="k">imitation weight w</span><span class="v" id="r-w"></span><span class="s">clip(σ(γB), 0.05, 1), λ<sub>BC</sub> = 0.1</span></div>
+        <div class="ro"><span class="k">replay chance vs a demo</span><span class="v" id="r-p"></span><span class="s">(ε + |δ| + η·max(q, 0))<sup>α</sup>, re-weight arm</span></div>
+        <div class="ro"><span class="k">keep all</span><span class="v">logged</span><span class="s">the score changes nothing</span></div>
+      </div>
+      <p class="note">Re-weight: ε 0.05, |δ| 0.1, η 1, α 0.6; q is B over the running mean of the positive scores (about
+        0.8 here); the critic loss then gets importance weights with β 0.5. Imitate: with γ = 0 every kept takeover
+        weighs 0.5, so imitation is uniform and only a filter can choose.</p>
+    </div>
+  </div>
+</section>
+
+<section id="store" aria-labelledby="h-store">
+  <div class="sec-head"><h2 id="h-store">Where the data lives</h2>
+    <p>Everything below exists once per run. Only the files on disk survive it.</p></div>
+  <div class="tablewrap"><table>
+    <thead><tr><th>What</th><th>Where</th><th>Holds</th><th>Written</th><th>Size</th></tr></thead>
+    <tbody>
+      <tr><td>Online queue, intervention queue</td><td>actor RAM</td><td>the current episode's transitions</td><td>every step; emptied at the episode end</td><td class="num">≤ 300 steps, ≈ 57 MiB</td></tr>
+      <tr><td>Online replay buffer</td><td>learner RAM</td><td>every executed step, robot and takeover</td><td>at each episode end</td><td class="num">≈ 96 KiB per step</td></tr>
+      <tr><td>Demo + intervention buffer</td><td>learner RAM</td><td>6 demonstrations + takeovers (with q_int, weight, priority in grading modes)</td><td>at start; at each episode end</td><td class="num">small</td></tr>
+      <tr><td>Bootstrap masks</td><td>inside both buffers</td><td>which of the 10 critics may train on the transition (p = 0.8)</td><td>at insertion</td><td class="num">10 bits per step</td></tr>
+      <tr><td><code>learner_progress.json</code></td><td>run folder</td><td>the learner's update count (fixed ratio)</td><td>after every learner step</td><td class="num">bytes</td></tr>
+      <tr><td><code>episodes.jsonl</code></td><td>run folder</td><td>one line per episode: takeovers, operator steps, success</td><td>episode end</td><td class="num">small</td></tr>
+      <tr><td><code>aqi_logs/…/steps.jsonl</code>, segments</td><td>run folder</td><td>σ_Q, μ_Q, request, both actions per step; score, filter, weight per takeover</td><td>every step; episode end</td><td class="num">tens of MB</td></tr>
+      <tr><td><code>learner_metrics.jsonl</code>, <code>env_checkpoints.jsonl</code></td><td>run folder</td><td>losses, predicted Q, update counts; learner step ↔ env step</td><td>every 100–200 learner steps; each checkpoint</td><td class="num">small</td></tr>
+      <tr><td><code>checkpoint_&lt;step&gt;/</code></td><td>run folder</td><td>weights, target weights, optimiser state</td><td>every 1 000–2 000 env steps</td><td class="num">large; pruned after scoring</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<footer>
+  <p>Sources: <code>examples/train_aqi_rlpd.py</code> (actor loop from line 1007, learner loop from 1843),
+    <code>serl_launcher/utils/update_ratio.py</code>, <code>serl_launcher/aqi/runtime.py</code>,
+    <code>serl_launcher/aqi/quality.py</code>, <code>serl_launcher/data/data_store.py</code>,
+    <code>serl_launcher/agents/continuous/sac.py</code>. Written explanation: <code>docs/learn/08_one_training_step.md</code>.</p>
+</footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  // ------------------------------------------------------------------ diagram nodes
+  var NODES = [
+    { id: "sim", x: 32, y: 64, w: 200, h: 96, k: "actor", t: "Simulator", s: ["MuJoCo · 10 Hz control", "2 cameras 128×128 + 19 values", "reward 1 at insertion"] },
+    { id: "op", x: 252, y: 64, w: 200, h: 96, k: "operator", t: "Synthetic operator", s: ["watches the task (z_task)", "takes over · corrects", "careful or careless"] },
+    { id: "pol", x: 32, y: 196, w: 200, h: 92, k: "actor", t: "Policy π (GPU)", s: ["ResNet-10 per camera + MLP", "a_robot ~ π(·|s)"] },
+    { id: "gate", x: 252, y: 196, w: 200, h: 92, k: "actor", t: "Critics on the actor", s: ["σ_Q of the 10 critics", ""] },
+    { id: "seg", x: 252, y: 324, w: 200, h: 88, k: "actor", t: "Takeover segments", s: ["held until the episode ends", "scored · filtered · weighted"] },
+    { id: "qon", x: 32, y: 452, w: 200, h: 64, k: "data", t: "Online queue", s: ["every executed step"] },
+    { id: "qint", x: 252, y: 452, w: 200, h: 64, k: "data", t: "Intervention queue", s: ["takeover steps"] },
+    { id: "filesA", x: 32, y: 552, w: 420, h: 56, k: "data", t: "Actor files", s: ["episodes.jsonl · aqi_logs/…/steps.jsonl · WOULD_STOP.json"] },
+    { id: "pub", x: 640, y: 64, w: 240, h: 76, k: "learner", t: "Weights out", s: ["every 50 learner steps → actor"] },
+    { id: "crit", x: 552, y: 180, w: 200, h: 112, k: "learner", t: "Critic gradient steps", s: ["y = r + γ·m·min Q̄(s′, a′)", "", "Adam · target τ = 0.005"] },
+    { id: "act", x: 772, y: 180, w: 200, h: 112, k: "learner", t: "Actor + temperature", s: ["max mean Q − α log π", "", "α → target entropy"] },
+    { id: "samp", x: 640, y: 330, w: 240, h: 66, k: "learner", t: "Batch of 256", s: ["128 online + 128 demo/takeover"] },
+    { id: "bon", x: 552, y: 452, w: 200, h: 64, k: "data", t: "Online replay buffer", s: ["RAM · every executed step"] },
+    { id: "bint", x: 772, y: 452, w: 200, h: 64, k: "data", t: "Demo + intervention buffer", s: ["RAM · demos + takeovers"] },
+    { id: "filesL", x: 552, y: 552, w: 420, h: 56, k: "data", t: "Learner files", s: ["checkpoints · learner_metrics.jsonl · learner_progress.json"] }
+  ];
+  var SVGNS = "http://www.w3.org/2000/svg";
+  var gNodes = document.getElementById("nodes");
+  NODES.forEach(function (n) {
+    var g = document.createElementNS(SVGNS, "g");
+    g.setAttribute("class", "node " + n.k);
+    g.setAttribute("id", "n-" + n.id);
+    var r = document.createElementNS(SVGNS, "rect");
+    r.setAttribute("x", n.x); r.setAttribute("y", n.y); r.setAttribute("width", n.w); r.setAttribute("height", n.h);
+    r.setAttribute("rx", 7);
+    g.appendChild(r);
+    var tag = document.createElementNS(SVGNS, "rect");
+    tag.setAttribute("class", "tag"); tag.setAttribute("x", n.x); tag.setAttribute("y", n.y + 8);
+    tag.setAttribute("width", 4); tag.setAttribute("height", n.h - 16);
+    g.appendChild(tag);
+    var t = document.createElementNS(SVGNS, "text");
+    t.setAttribute("class", "nt"); t.setAttribute("x", n.x + 14); t.setAttribute("y", n.y + 24); t.textContent = n.t;
+    g.appendChild(t);
+    n.sub = [];
+    n.s.forEach(function (line, i) {
+      var s = document.createElementNS(SVGNS, "text");
+      s.setAttribute("class", "ns"); s.setAttribute("x", n.x + 14); s.setAttribute("y", n.y + 44 + i * 17);
+      s.textContent = line;
+      g.appendChild(s);
+      n.sub.push(s);
+    });
+    gNodes.appendChild(g);
+  });
+  var byId = {};
+  NODES.forEach(function (n) { byId[n.id] = n; });
+
+  // ------------------------------------------------------------------ state
+  var S = { method: "logged", use: "discard", loop: "fixed", sit: "robot", i: 0, playing: null };
+  function setSeg(id, v) {
+    document.querySelectorAll("#" + id + " button").forEach(function (b) {
+      b.setAttribute("aria-pressed", b.dataset.v === String(v) ? "true" : "false");
+    });
+  }
+  function bindSeg(id, onPick) {
+    document.querySelectorAll("#" + id + " button").forEach(function (b) {
+      b.addEventListener("click", function () { if (!b.disabled) onPick(b.dataset.v); });
+    });
+  }
+  var ens = function () { return S.method !== "hilserl" && S.method !== "e2hil"; };
+  var grading = function () { return S.method === "quality" || S.method === "aqi"; };
+  var asking = function () { return S.method === "active" || S.method === "aqi"; };
+
+  // ------------------------------------------------------------------ the stages
+  function stages() {
+    var out = [];
+    var fixed = S.loop === "fixed", tk = S.sit === "takeover", end = S.sit === "end";
+    var K = ens() ? 10 : 2;
+    out.push({ g: "Actor · this environment step" });
+    if (fixed) {
+      out.push({ who: "actor", t: "Wait for the learner", n: ["filesA", "filesL", "pol"], e: ["e-progress"],
+        b: "<p>Before the step the actor reads <code>learner_progress.json</code>. It goes on only when the learner has made U = 1 learner step per environment step for every episode it has already shipped, except the newest one.</p><p>So the learner trains on episode k while the actor collects episode k+1, and neither side runs ahead. The simulator runs without pacing.</p>",
+        c: "train_aqi_rlpd.py:1011 · update_ratio.py actor_wait" });
+    } else {
+      out.push({ who: "actor", t: "No waiting: 10 Hz of wall-clock time", n: ["sim"], e: [],
+        b: "<p>The asynchronous loop never waits for the learner. The simulator sleeps so that every step takes 0.1 s of wall-clock time, like a real robot.</p><p>Whatever the learner manages meanwhile decides how much it learns per step: about 0.45 learner steps per step on the first machine's laptop GPU, 2.6 on an H100.</p>",
+        c: "wrapper.py realtime pacing · panda_peg_insert_gym_env.py step()" });
+    }
+    out.push({ who: "actor", t: "The policy picks an action", n: ["sim", "pol"], e: ["e-obs"],
+      b: "<p>The observation is two 128×128 camera images and 19 state values: tool pose, velocity, force, torque, gripper. Each image goes through a frozen pretrained ResNet-10 and a learned spatial embedding; an MLP outputs a Gaussian over the 6 action values, and the actor <em>samples</em> a<sub>robot</sub> from it.</p><p>The first 200 steps of a run use random actions instead.</p>",
+      c: "train_aqi_rlpd.py:1027 · launcher.py make_sac_pixel_agent" });
+    if (ens()) {
+      out.push({ who: "actor", t: asking() ? "The critics judge the action, the gate may ask" : "The critics judge the action (logged only)",
+        n: asking() ? ["pol", "gate", "op"] : ["pol", "gate"], e: asking() ? ["e-polgate", "e-gateop"] : ["e-polgate"],
+        b: "<p>The actor runs all 10 critics on (s, a<sub>robot</sub>): μ<sub>Q</sub> is their mean, σ<sub>Q</sub> their spread, high where the critics have seen little data.</p>" +
+          (asking() ? "<p>The gate keeps the last 2 000 values of σ<sub>Q</sub> and asks when the current one is above their 85th percentile (asks 15 %). A request stays up for up to 30 steps until the operator takes over; a 5-step cool-down follows, and nothing is asked in the first 500 steps. The request goes to the operator.</p>"
+                    : "<p>In this mode σ<sub>Q</sub> only goes to the logs; no request is made.</p>"),
+        c: "runtime.py observe_step · uncertainty.py q_stats_single · query_gate.py" });
+    }
+    out.push({ who: "actor", t: tk ? "The operator takes over" : "The operator stays out", n: ["pol", "op"], e: ["e-polop"],
+      b: tk ? "<p>The operator's monitor sees trouble (drifting off the hole, stalling, hovering, too much force, a twist)" + (asking() ? " or answers the robot's request with its own reaction time" : "") + ". Its motor model computes a correction a<sub>H</sub> and that replaces a<sub>robot</sub>; the environment reports it in <code>info[\"intervene_action\"]</code>.</p><p>A sometimes-careless operator is inattentive in 40 % of its takeovers, and its corrections are then worse.</p>"
+            : "<p>The robot's action goes to the environment through the operator's wrapper. The operator watches its trouble signal z<sub>task</sub>; here it sees nothing to fix, so a<sub>robot</sub> is executed as it is.</p>",
+      c: "train_aqi_rlpd.py:1072–1106 · synthetic_operator_env.py" });
+    out.push({ who: "actor", t: "The simulator steps", n: ["op", "sim"], e: ["e-exec"],
+      b: "<p>MuJoCo integrates 50 physics steps of 2 ms, renders both cameras and checks the insertion. The reward is 1 on the step that inserts the peg, 0 otherwise.</p><p>" + (end ? "This step inserts the peg: reward 1 and done = true." : "The episode goes on; it ends on insertion or after 300 steps.") + "</p>",
+      c: "panda_peg_insert_gym_env.py:306 · wrapper.py SimPegRewardWrapper" });
+    out.push({ who: "actor", t: "One transition is built", n: ["sim"], e: [],
+      b: "<p><code>{observations: s, actions: " + (tk ? "a<sub>H</sub>" : "a<sub>robot</sub>") + ", next_observations: s′, rewards: r, masks: 1 − done, dones}</code>. The action is always the one that was executed.</p>" +
+        (S.method === "e2hil" ? "<p>E2HiL adds a source label (1 robot, 2 takeover, 3 careless takeover), for its diagnostics only.</p>" : "") +
+        (grading() ? "<p>Grading modes add <code>q_int</code>, <code>quality_weight</code> and <code>intervention_mask</code>, all zero for now.</p>" : ""),
+      c: "train_aqi_rlpd.py:1108" });
+    var route = { who: "actor", t: "Routing", n: ["qon"], e: ["e-on"],
+      b: "<p>Every transition goes into the online queue, robot steps and takeover steps alike. Nothing has left the actor yet.</p>", c: "train_aqi_rlpd.py:1128–1144" };
+    if (tk && grading()) {
+      route.n = ["qon", "seg"]; route.e = ["e-on", "e-seg"];
+      route.b += "<p>Because the operator acted, the step also joins the open takeover segment. It is not sent to the intervention queue yet: it can only be scored when the episode is over.</p>";
+      route.c += " · runtime.py record_transition";
+    } else if (tk) {
+      route.n = ["qon", "qint"]; route.e = ["e-on", "e-take"];
+      route.b += "<p>Because the operator acted, the step also goes into the intervention queue right away.</p>";
+    }
+    if (ens()) { route.n.push("filesA"); route.e.push("e-logA"); route.b += "<p>One line goes to <code>steps.jsonl</code>: σ<sub>Q</sub>, μ<sub>Q</sub>, the request, both actions, the reward.</p>"; }
+    out.push(route);
+    if (end) {
+      out.push({ g: "Actor · end of the episode" });
+      if (grading()) {
+        var u = { keep: "<p><b>Keep all:</b> the score is logged; every takeover is kept, without priority or imitation.</p>",
+          discard: "<p><b>Discard 40 %:</b> B is compared with the 40th percentile of the last 200 scores; below it the takeover is dropped. Its steps stay in the online buffer, so the critics still train on them.</p>",
+          reweight: "<p><b>Re-weight:</b> every takeover is kept and carries q = max(B, 0); the demo half of the batch will draw it with priority (ε + |δ| + η·q)<sup>α</sup>.</p>",
+          imitate: "<p><b>Imitate:</b> every takeover is kept with weight w = clip(σ(γB), 0.05, 1); with γ = 0, as in the bc arms, w = 0.5 for all.</p>" }[S.use];
+        out.push({ who: "actor", t: "Score the takeovers", n: ["seg", "qint"], e: ["e-segq"],
+          b: "<p>Every takeover of the episode gets one score B = z(ΔV) − z(T) − z(F<sub>peak</sub>): the critics' value at its end minus at its start, minus its length, minus its peak force, each standardised against the run's earlier takeovers.</p>" + u + "<p>In the first 1 000 steps nothing is dropped and weights stay 0. The survivors go into the intervention queue.</p>",
+          c: "runtime.py end_episode, _discard · quality.py behavioral_q, apply_segment_score" });
+      }
+      out.push({ who: "link", t: "Ship the episode", n: ["qon", "qint", "bon", "bint"], e: ["e-upon", "e-upint"],
+        b: "<p><code>client.update()</code> sends both queues over ZeroMQ. They land in the learner's online replay buffer and its demo + intervention buffer. <b>The learner sees new data only now, one episode at a time.</b></p>" + (fixed ? "<p>The actor records how many steps it has shipped; the learner may now make that many learner steps.</p>" : ""),
+        c: "train_aqi_rlpd.py:1454 · data_store.py" });
+      out.push({ who: "actor", t: "Records, mini-evaluation, reset", n: ["filesA", "pol", "sim"], e: ["e-obs"],
+        b: "<p>A line goes to <code>episodes.jsonl</code>. Every 2 000 steps the policy alone runs 5 fixed start poses; two passes of ≥ 60 % in a row stop the run, or under the fixed budget only go to <code>WOULD_STOP.json</code>. Then the environment resets.</p>",
+        c: "train_aqi_rlpd.py:1268–1462" });
+    }
+    out.push({ g: fixed ? "Learner · each learner step" : "Learner · meanwhile, as fast as the GPU allows" });
+    out.push({ who: "learner", t: fixed ? "Wait for data" : "No waiting", n: ["crit", "filesL"], e: fixed ? ["e-progress"] : [],
+      b: fixed ? "<p>The learner pauses while it already has U learner steps per environment step received. It never runs ahead of the data.</p>"
+               : "<p>The learner loops without pause and samples whatever the buffers hold; old transitions are drawn again and again on a fast GPU.</p>",
+      c: "train_aqi_rlpd.py:1872 · update_ratio.py learner_wait" });
+    out.push({ who: "learner", t: "Draw a batch of 256", n: ["bon", "bint", "samp"], e: ["e-bonsamp", "e-bintsamp"],
+      b: "<p>128 transitions uniformly from the online buffer and 128 from the demo + intervention buffer: RLPD's 50/50 rule. Every image gets a random crop with 4 px padding.</p>" +
+        (grading() && S.use === "reweight" ? "<p>Re-weight: the second half is drawn with probability proportional to its priority, and the critic loss gets importance weights (β 0.5).</p>" : ""),
+      c: "train_aqi_rlpd.py:1804 · memory_efficient_replay_buffer.py sample" });
+    out.push({ who: "learner", t: "Critic gradient step", n: ["samp", "crit"], e: ["e-sampcrit"],
+      b: "<p>For each transition a′ ~ π(s′) and the target critics give Q̄(s′, a′). The target is y = r + 0.97 · mask · " + (K === 2 ? "the minimum of the 2 target critics, the same for both critics." : "the minimum over a random 2 of the 10 target critics, drawn anew for each critic.") + "</p><p>Loss: (Q<sub>k</sub>(s, a) − y)²" + (K === 10 ? ", each critic only on the transitions its bootstrap mask (p = 0.8) gives it" : "") + ". One Adam step, then the target critics move 0.5 % toward the critics. With cta_ratio 2 this happens once alone, then again inside the full step.</p>",
+      c: "sac.py critic_loss_fn · train_aqi_rlpd.py:1843" });
+    var actB = "<p>On a fresh batch: the critic steps again, then the actor and the temperature step once. The actor maximises " +
+      (S.method === "e2hil" ? "the minimum of its 2 critics at its own fresh action, minus α log π, but only for the batch states whose entropy influence lies between the 5th and 90th percentile" : "the critics' mean value at its own fresh action ã ~ π(s), minus α log π(ã|s)") + ".</p>" +
+      (grading() && S.use === "imitate" ? "<p>Imitate: λ<sub>BC</sub> = 0.1 times the weighted negative log-likelihood of the takeover actions in the batch, Σ w·m·(−log π(a<sub>H</sub>|s)) / Σ w·m. Demonstrations have w = 0.</p>" : "") +
+      "<p>The temperature α moves toward the target entropy. That is one learner step: 2 critic, 1 actor and 1 temperature gradient step.</p>";
+    out.push({ who: "learner", t: "Full gradient step", n: ["samp", "crit", "act"], e: ["e-sampact", "e-critact"], b: actB,
+      c: "sac.py policy_loss_fn, temperature_loss_fn, update · train_aqi_rlpd.py:1865" });
+    out.push({ who: "learner", t: "Bookkeeping", n: ["filesL"], e: ["e-ckpt"],
+      b: "<p>" + (fixed ? "The update count goes to <code>learner_progress.json</code>. " : "") + "Every 100–200 steps a row goes to <code>learner_metrics.jsonl</code> and the NaN guard checks the losses. A checkpoint is saved every 1 000–2 000 environment steps.</p>",
+      c: "train_aqi_rlpd.py:1869–1901 · run_guard.py" });
+    out.push({ who: "learner", t: "Send the weights", n: ["pub", "pol"], e: ["e-critpub", "e-actpub", "e-down"],
+      b: "<p>Every 50 learner steps the learner broadcasts its weights; a background thread on the actor swaps them in. The actor never trains itself.</p><p>" +
+        (fixed ? "With the fixed ratio that is every 50 environment steps." : "Asynchronously that is every 50 / U environment steps: about 110 on the laptop GPU, about 19 on the H100.") + "</p>",
+      c: "train_aqi_rlpd.py:1877 · actor callback at 806" });
+    return out;
+  }
+
+  // ------------------------------------------------------------------ render
+  var list = [], steps = [];
+  var elStages = document.getElementById("stages");
+  function applyModeDecor() {
+    var gate = byId.gate, crit = byId.crit, act = byId.act, bint = byId.bint;
+    gate.sub[0].textContent = ens() ? "σ_Q of the 10 critics" : "plain HIL-SERL: none";
+    gate.sub[1].textContent = asking() ? "asks when in the top 15 %" : (ens() ? "logged, no requests" : "");
+    crit.sub[1].textContent = ens() ? "10 critics, min of a random 2" : "2 critics, min of both";
+    act.sub[1].textContent = S.method === "e2hil" ? "E2HiL: masked states" : (grading() && S.use === "imitate" ? "+ 0.1 × weighted imitation" : "no imitation term");
+    bint.sub[0].textContent = grading() && S.use === "reweight" ? "RAM · drawn by priority" : "RAM · demos + takeovers";
+    document.getElementById("n-gate").classList.toggle("dim", !ens());
+    document.getElementById("n-seg").classList.toggle("dim", !grading());
+    document.querySelectorAll("#c-use button").forEach(function (b) { b.disabled = !grading(); });
+  }
+  function build() {
+    steps = stages();
+    list = steps.filter(function (s) { return !s.g; });
+    elStages.innerHTML = "";
+    var n = 0;
+    steps.forEach(function (s) {
+      var li = document.createElement("li");
+      if (s.g) { li.className = "group"; li.textContent = s.g; elStages.appendChild(li); return; }
+      var idx = n++;
+      li.className = s.who === "learner" ? "learner" : "";
+      li.tabIndex = 0;
+      li.innerHTML = '<span class="n">' + (idx + 1) + "</span><span></span>";
+      li.lastChild.textContent = s.t;
+      li.addEventListener("click", function () { stopPlay(); show(idx); });
+      li.addEventListener("keydown", function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); stopPlay(); show(idx); } });
+      s.li = li;
+      elStages.appendChild(li);
+    });
+    applyModeDecor();
+    show(Math.min(S.i, list.length - 1));
+  }
+  var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var anim = null;
+  function runPacket(edges) {
+    var pk = document.getElementById("packet");
+    if (anim) cancelAnimationFrame(anim);
+    if (!edges.length || reduce) { pk.setAttribute("cx", -20); pk.setAttribute("cy", -20); return; }
+    var paths = edges.map(function (id) { return document.getElementById(id); }).filter(Boolean);
+    var lens = paths.map(function (p) { return p.getTotalLength(); });
+    var total = lens.reduce(function (a, b) { return a + b; }, 0);
+    var t0 = null, dur = Math.max(700, total * 4);
+    function frame(ts) {
+      if (t0 === null) t0 = ts;
+      var d = ((ts - t0) % (dur + 500)) / dur;
+      if (d > 1) { pk.setAttribute("cx", -20); anim = requestAnimationFrame(frame); return; }
+      var at = d * total, k = 0;
+      while (k < lens.length - 1 && at > lens[k]) { at -= lens[k]; k++; }
+      var pt = paths[k].getPointAtLength(Math.min(at, lens[k]));
+      pk.setAttribute("cx", pt.x); pk.setAttribute("cy", pt.y);
+      anim = requestAnimationFrame(frame);
+    }
+    anim = requestAnimationFrame(frame);
+  }
+  function show(i) {
+    S.i = Math.max(0, Math.min(i, list.length - 1));
+    var s = list[S.i];
+    document.querySelectorAll(".node").forEach(function (g) { g.classList.remove("on"); });
+    document.querySelectorAll(".edge").forEach(function (e) { e.classList.remove("on"); e.classList.add("dim"); });
+    s.n.forEach(function (id) { var g = document.getElementById("n-" + id); if (g) g.classList.add("on"); });
+    s.e.forEach(function (id) { var e = document.getElementById(id); if (e) { e.classList.add("on"); e.classList.remove("dim"); } });
+    var card = document.getElementById("card");
+    card.className = "card " + s.who;
+    document.getElementById("c-who").textContent = (s.who === "learner" ? "Learner" : s.who === "link" ? "Actor → learner" : "Actor") + " · stage " + (S.i + 1) + " of " + list.length;
+    document.getElementById("c-title").textContent = s.t;
+    document.getElementById("c-body").innerHTML = s.b;
+    document.getElementById("c-code").textContent = s.c;
+    list.forEach(function (x, k) { if (x.li) x.li.classList.toggle("cur", k === S.i); });
+    if (s.li && s.li.scrollIntoView) { var box = elStages; var top = s.li.offsetTop - box.offsetTop; if (top < box.scrollTop || top > box.scrollTop + box.clientHeight - 30) box.scrollTop = top - 40; }
+    runPacket(s.e);
+  }
+  function stopPlay() { if (S.playing) { clearInterval(S.playing); S.playing = null; document.getElementById("b-play").textContent = "Play all"; } }
+  document.getElementById("b-next").addEventListener("click", function () { stopPlay(); show(S.i + 1 >= list.length ? 0 : S.i + 1); });
+  document.getElementById("b-prev").addEventListener("click", function () { stopPlay(); show(S.i - 1 < 0 ? list.length - 1 : S.i - 1); });
+  document.getElementById("b-play").addEventListener("click", function () {
+    if (S.playing) { stopPlay(); return; }
+    this.textContent = "Stop";
+    show(0);
+    S.playing = setInterval(function () { if (S.i + 1 >= list.length) { stopPlay(); return; } show(S.i + 1); }, 3200);
+  });
+  function pick(key, id) { return function (v) { S[key] = v; setSeg(id, v); stopPlay(); build(); }; }
+  bindSeg("c-method", pick("method", "c-method"));
+  bindSeg("c-use", pick("use", "c-use"));
+  bindSeg("c-loop", pick("loop", "c-loop"));
+  bindSeg("c-sit", pick("sit", "c-sit"));
+  setSeg("c-method", S.method); setSeg("c-use", S.use); setSeg("c-loop", S.loop); setSeg("c-sit", S.sit);
+  build();
+
+  // ------------------------------------------------------------------ timing model
+  var T = { machine: "laptop", loop: "async", cost: 1, cta: 2, custom: 15, sim: 40 };
+  var SPEED = { laptop: 4.5, h100: 26 };
+  function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || "#888"; }
+  function learnerRate() {
+    var base = T.machine === "custom" ? T.custom : SPEED[T.machine];
+    var ctaF = (0.5 * (T.cta - 1) + 1) / 1.5;            // assumption: a critic-only update costs half a full one
+    return base / (T.cost * ctaF);
+  }
+  function simulate() {
+    var L = learnerRate(), dt = 0.005, epLen = 120, starts = 100;
+    var env = 0, ep = 0, upd = 0, shipped = [], received = 0, aAcc = 0, lAcc = 0;
+    var rows = [], ships = [], pubs = [], nextRec = 0;
+    for (var t = 0; t <= 60 + 1e-9; t += dt) {
+      var rate = T.loop === "async" ? 10 : T.sim;
+      var target = (T.loop === "fixed" && shipped.length >= 2) ? shipped[shipped.length - 2] : 0;
+      if (T.loop === "async" || upd >= target) aAcc += rate * dt;
+      while (aAcc >= 1) {
+        aAcc -= 1; env++; ep++;
+        if (ep === epLen) { ep = 0; shipped.push(env); received = env; ships.push([t, env]); }
+      }
+      var can = received >= starts && (T.loop === "async" || upd < received);
+      if (can) {
+        lAcc += L * dt;
+        while (lAcc >= 1 && (T.loop === "async" || upd < received)) { lAcc -= 1; upd++; if (upd % 50 === 0) pubs.push([t, upd]); }
+      } else { lAcc = 0; }
+      if (t >= nextRec) { rows.push([t, env, upd]); nextRec += 0.25; }
+    }
+    return { rows: rows, ships: ships, pubs: pubs, L: L };
+  }
+  var cv = document.getElementById("tl");
+  function drawTimeline() {
+    var r = simulate();
+    var dpr = window.devicePixelRatio || 1, W = cv.clientWidth || 600, H = 300;
+    cv.width = W * dpr; cv.height = H * dpr; cv.style.height = H + "px";
+    var c = cv.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+    var ink2 = css("--ink2"), line = css("--line"), actor = css("--actor"), learner = css("--learner"), panel = css("--panel");
+    var x0 = 52, x1 = W - 12, y0 = 14, y1 = H - 28;
+    var ymax = 1; r.rows.forEach(function (q) { ymax = Math.max(ymax, q[1], q[2]); });
+    var step = Math.pow(10, Math.floor(Math.log10(ymax))); [1, 2, 2.5, 5, 10].some(function (m) { if (ymax / (step * m) <= 5) { step *= m; return true; } return false; });
+    var ytop = Math.ceil(ymax / step) * step;
+    var X = function (t) { return x0 + (x1 - x0) * t / 60; }, Y = function (v) { return y1 - (y1 - y0) * v / ytop; };
+    c.font = "11px 'IBM Plex Mono', monospace"; c.fillStyle = ink2; c.strokeStyle = line; c.lineWidth = 1;
+    c.textAlign = "right";
+    for (var v = 0; v <= ytop + 1e-9; v += step) { c.beginPath(); c.moveTo(x0, Y(v)); c.lineTo(x1, Y(v)); c.stroke(); c.fillText(Math.round(v).toLocaleString("en-US").replace(/,/g, " "), x0 - 6, Y(v) + 4); }
+    c.textAlign = "center";
+    for (var s = 0; s <= 60; s += 10) c.fillText(s + " s", X(s), H - 8);
+    [[1, actor], [2, learner]].forEach(function (p) {
+      c.beginPath(); c.strokeStyle = p[1]; c.lineWidth = 2.2;
+      r.rows.forEach(function (q, k) { if (k) c.lineTo(X(q[0]), Y(q[p[0]])); else c.moveTo(X(q[0]), Y(q[p[0]])); });
+      c.stroke();
+    });
+    c.fillStyle = actor;
+    r.ships.forEach(function (q) { var x = X(q[0]), y = Y(q[1]) - 6; c.beginPath(); c.moveTo(x, y); c.lineTo(x - 4, y - 7); c.lineTo(x + 4, y - 7); c.closePath(); c.fill(); });
+    c.lineWidth = 1.4; c.strokeStyle = learner; c.fillStyle = panel;
+    r.pubs.forEach(function (q) { c.beginPath(); c.arc(X(q[0]), Y(q[1]), 2.8, 0, 2 * Math.PI); c.fill(); c.stroke(); });
+    // read-outs (steady state)
+    var U, envRate;
+    if (T.loop === "async") { envRate = 10; U = r.L / 10; }
+    else { envRate = Math.min(T.sim, r.L); U = 1; }
+    function fmt(x, d) { return x >= 100 ? Math.round(x).toLocaleString("en-US").replace(/,/g, " ") : x.toFixed(d === undefined ? 2 : d); }
+    document.getElementById("r-u").textContent = fmt(U);
+    document.getElementById("r-g").textContent = fmt(U * T.cta);
+    document.getElementById("r-a").textContent = fmt(U);
+    document.getElementById("r-lag").textContent = fmt(50 / U, 0);
+    document.getElementById("r-env").textContent = fmt(envRate, 1);
+    document.getElementById("r-env-s").textContent = T.loop === "async" ? "paced at 10 Hz" : (T.sim <= r.L ? "simulator-bound" : "learner-bound");
+    document.getElementById("r-h").textContent = fmt(10000 / envRate / 3600, 1);
+    var note;
+    if (T.loop === "async") note = "Asynchronous: the robot always steps at 10 Hz, so the learner's speed becomes learning per environment step. A slower GPU or a costlier update means fewer updates per step and older weights on the actor.";
+    else note = "Fixed ratio: every machine makes one learner step per stored transition. The image buffer also stores one padding frame per episode, so real runs make 1.00 to 1.06 learner steps per environment step. The hardware only changes how long the run takes, so results compare across machines in environment steps.";
+    if (T.cta === 20) note += " With 20 critic updates per learner step each learner step takes several times longer (the update-ratio pilot).";
+    document.getElementById("t-note").textContent = note;
+  }
+  function tpick(key, id, num) { return function (v) { T[key] = num ? Number(v) : v; setSeg(id, v); document.getElementById("w-custom").hidden = T.machine !== "custom"; drawTimeline(); }; }
+  bindSeg("t-machine", tpick("machine", "t-machine"));
+  bindSeg("t-loop", tpick("loop", "t-loop"));
+  bindSeg("t-cost", tpick("cost", "t-cost", true));
+  bindSeg("t-cta", tpick("cta", "t-cta", true));
+  setSeg("t-machine", T.machine); setSeg("t-loop", T.loop); setSeg("t-cost", T.cost); setSeg("t-cta", T.cta);
+  document.getElementById("w-custom").hidden = true;
+  document.getElementById("t-speed").addEventListener("input", function () { T.custom = Number(this.value); document.getElementById("o-speed").textContent = this.value; drawTimeline(); });
+  document.getElementById("t-sim").addEventListener("input", function () { T.sim = Number(this.value); document.getElementById("o-sim").textContent = this.value; drawTimeline(); });
+
+  // ------------------------------------------------------------------ scores
+  var Q = { b: 0.6, g: 0 };
+  var rng = (function (seed) { return function () { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; }; })(20261128);
+  var WIN = [];
+  for (var k = 0; k < 200; k++) { var u1 = Math.max(rng(), 1e-9), u2 = rng(); WIN.push(Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2)); }
+  var sorted = WIN.slice().sort(function (a, b) { return a - b; });
+  var THR = sorted[Math.floor(0.4 * (sorted.length - 1))];
+  var POSMEAN = (function () { var s = 0, n = 0; WIN.forEach(function (x) { if (x > 0) { s += x; n++; } }); return s / n; })();
+  var hv = document.getElementById("hist");
+  function drawScores() {
+    var dpr = window.devicePixelRatio || 1, W = hv.clientWidth || 500, H = 210;
+    hv.width = W * dpr; hv.height = H * dpr; hv.style.height = H + "px";
+    var c = hv.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+    var x0 = 30, x1 = W - 12, y1 = H - 26, y0 = 14, bins = 24, lo = -3, hi = 3, cnt = [];
+    for (var i = 0; i < bins; i++) cnt.push(0);
+    WIN.forEach(function (x) { var j = Math.floor((Math.min(Math.max(x, lo), hi - 1e-9) - lo) / (hi - lo) * bins); cnt[j]++; });
+    var mx = Math.max.apply(null, cnt);
+    var X = function (v) { return x0 + (x1 - x0) * (v - lo) / (hi - lo); };
+    var bw = (x1 - x0) / bins;
+    for (i = 0; i < bins; i++) {
+      var left = lo + i * (hi - lo) / bins;
+      c.fillStyle = left + (hi - lo) / bins <= THR ? css("--warn") : css("--data");
+      c.globalAlpha = 0.55;
+      var h = (y1 - y0) * cnt[i] / mx; c.fillRect(X(left) + 1, y1 - h, bw - 2, h);
+    }
+    c.globalAlpha = 1;
+    c.strokeStyle = css("--warn"); c.lineWidth = 2; c.setLineDash([5, 4]);
+    c.beginPath(); c.moveTo(X(THR), y0); c.lineTo(X(THR), y1); c.stroke(); c.setLineDash([]);
+    c.fillStyle = css("--ink2"); c.font = "11px 'IBM Plex Mono', monospace"; c.textAlign = "center";
+    for (var v = -3; v <= 3; v++) c.fillText(String(v), X(v), H - 8);
+    c.textAlign = "left"; c.fillText("40 % line", X(THR) + 5, y0 + 10);
+    var bx = X(Math.max(lo, Math.min(hi, Q.b)));
+    c.fillStyle = css("--operator"); c.beginPath(); c.moveTo(bx, y1 - 2); c.lineTo(bx - 7, y1 - 14); c.lineTo(bx + 7, y1 - 14); c.closePath(); c.fill();
+    c.fillText("this takeover", Math.min(bx + 9, W - 90), y1 - 16);
+    var keep = Q.b >= THR;
+    var d = document.getElementById("r-drop"); d.textContent = keep ? "kept" : "dropped"; d.className = "verdict " + (keep ? "keep" : "drop");
+    document.getElementById("r-drop-s").textContent = "40 % line at " + THR.toFixed(2);
+    var w = Math.min(Math.max(1 / (1 + Math.exp(-Q.g * Q.b)), 0.05), 1);
+    document.getElementById("r-w").textContent = w.toFixed(2);
+    var q = Math.max(Q.b, 0) / POSMEAN;
+    document.getElementById("r-p").textContent = "× " + Math.pow((0.15 + q) / 0.15, 0.6).toFixed(2);
+    document.getElementById("o-b").textContent = Q.b.toFixed(1);
+  }
+  document.getElementById("s-b").addEventListener("input", function () { Q.b = Number(this.value); drawScores(); });
+  bindSeg("s-g", function (v) { Q.g = Number(v); setSeg("s-g", v); drawScores(); });
+  setSeg("s-g", Q.g);
+
+  function redraw() { drawTimeline(); drawScores(); }
+  window.addEventListener("resize", redraw);
+  if (window.matchMedia) { var mq = window.matchMedia("(prefers-color-scheme: dark)"); if (mq.addEventListener) mq.addEventListener("change", redraw); }
+  new MutationObserver(redraw).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  redraw();
+})();
+</script>

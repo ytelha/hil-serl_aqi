@@ -49,7 +49,11 @@ from anywhere.
 | `serl_launcher/serl_launcher/aqi/` | **the thesis method**: config, runtime, gate, uncertainty, failure, force, OOD, quality, consistency, synthetic operators, logger, statistics | thesis |
 | `serl_launcher/serl_launcher/hiril/` | HiRIL agent, config, priorities | thesis (baseline) |
 | `examples/experiments/sim_peg_insertion/` | the task config (`config.py`: env + wrappers, image keys, training defaults) and task wrappers + oracle (`wrapper.py`) | thesis |
-| `examples/campaigns/*.yaml` | every campaign that was or can be run | thesis |
+| `examples/campaigns/*.yaml` | every campaign that was or can be run; one folder per study (`study/`, `final/`, `extension/`, `phase3/`) | thesis |
+| `examples/synthetic_suite.py` | the driver of a whole study (`--suite study / final / extension / phase3`): checks, stage 0, campaigns, retries, reports, export | thesis |
+| `examples/phase3_analysis.py` | phase 3's fixed contrasts: area under the learning curve, success at the budget, operator steps, E2HiL keep fractions | thesis |
+| `serl_launcher/serl_launcher/utils/run_guard.py` | the fixed-budget protocol: checkpoints on environment steps, the divergence guard, local learner metrics, careless counts | thesis |
+| `tools/` | unattended launchers of the studies (`run_*_unattended.sh`), the phase-3 watchdog, workstation setup | thesis |
 | `tests/` | unit and integration tests (plain `python tests/<file>.py` or pytest) | thesis |
 | `docs/`, `docs/thesis/` | design docs and the RQ logs with results | thesis |
 | `cluster/claix/` | running on RWTH CLAIX: env setup, Slurm scripts, stubs | thesis |
@@ -146,6 +150,10 @@ HIL-SERL splits training into two processes, usually on one GPU:
     pacing.
   - With it, the first and the second machine give the same results, which they didn't before
     ([part 07](07_whats_new_since_september.md) §3).
+- **Update 2026-11-27 (phase 3):** under the fixed update ratio the learner can also save its checkpoints on
+  environment steps (`--checkpoint_env_every`), stop itself when a loss turns NaN (`--divergence_guard_every`,
+  `DIVERGED.json`, which the actor sees and stops on), and write its metrics locally (`--metrics_log_every`).
+  All of it is in `serl_launcher/utils/run_guard.py`.
 - They talk over TCP ports (`make_trainer_config`, per-job ports on the
   cluster via `AQI_TRAINER_PORT`). When the learner publishes new
   parameters, the actor's callback swaps them into its (immutable) agent:

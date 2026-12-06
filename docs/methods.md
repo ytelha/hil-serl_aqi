@@ -1,5 +1,8 @@
 # Synthetic operators, operator‑dependency, and the campaign
 
+<!-- status-2026-11-27 -->
+> **Status (27 Nov 2026).** The methods below are those of the September design. How they were used and changed in the studies since (the revised platform, the behavioural score, imitation as an arm, the fixed budget) is in `thesis/README.md` and `thesis/training_budget_and_measurement.md`.
+
 *The methods in detail.* This document explains **how the synthetic operators
 are established**, **how operator‑dependency is measured** (both *within‑operator*
 and *within‑method*), and **how the automated campaign ties it together**. If

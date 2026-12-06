@@ -1,5 +1,20 @@
 # RQ3 Structural Ablation (plain / logged / quality) — Results, Infra & Session Q&A Log
 
+<!-- RUNS-SUMMARY START -->
+> **Run-by-run check** (every run of these campaigns is listed at the end, under [Every run (per-run records)](#every-run-per-run-records); generated from the raw runs by `results/analysis/scripts/run_tables.py`):
+>
+> - **Structural ablation: HIL-SERL, first ensemble, critics' score:** 36 runs, all with a result. Success differences that hold pair by pair and without the most extreme pair: first ensemble + critics' score vs HIL-SERL (-35.8 pp, 1/11/0). Driven by a single pair (shrinks or reverses without it): first ensemble (K 10, M 2) vs HIL-SERL (experts and intermediates) (-12.5 pp, 3/3/2). The other 2 success comparisons: within noise or no difference. *Steps to convergence* (`docs/thesis/steps_to_convergence.md`): 26 of 35 valid runs converged; first ensemble (K 10, M 2) vs HIL-SERL later in 11 of 12 pairs (p 0.006); 3 of 4 comparisons show no clear difference. *Budget and measurement:* cap 50 000 env steps, stops when ≥ 0.9 of the last 20 training episodes succeed without help, confirmed by a 5-pose mini-evaluation ≥ 0.6, asynchronous learner; ruler 9 trials × 16 checkpoints, evaluation success = best window of 3 (see `docs/thesis/training_budget_and_measurement.md`).
+
+**Learning curves** (how to read them: [learning_curves.md](learning_curves.md))
+
+![HIL-SERL, the first ensemble, and the ensemble with the critics' score](figures/curves/B1.png)
+
+*HIL-SERL, the first ensemble, and the ensemble with the critics' score (first machine, original platform; runs per line: HIL-SERL 12, first ensemble 12, first ensemble + critics' score 11). Mean over the runs ± 1 standard deviation. Stopped runs keep their last value; a line turns pale once half of its runs have stopped. The ruler is drawn over learner updates, because the asynchronous learner's checkpoints cannot be placed on environment steps.*
+<!-- RUNS-SUMMARY END -->
+
+<!-- status-2026-11-27 -->
+> **September 2026 log, kept as written.** Old numbering: "RQ3" here is thesis RQ2 (the critic ensemble) and RQ4 (quality replay).
+
 **Period covered:** 2026-09-20 → 2026-09-21
 **Task:** MuJoCo `sim_peg_insertion`, **cuboid** peg (5 mm clearance), two wrist cameras + proprioception.
 **Methods under test:** `hilserl` (2-critic RLPD baseline) vs `logged` (K=10-critic ensemble, **uniform** replay, no quality) vs `quality` (K=10-critic ensemble + **quality-prioritised** replay, **extended/stabilised**: warm-up + IS + EMA scale + refresh + standardise, `bc_loss_weight=0`).
@@ -385,3 +400,106 @@ So the real mitigation is to make the **numerator informative**, not just larger
 For a quick, defensible improvement that targets exactly the symptom, add **rank-based priority (B)** as a `per_rank` option (scale-free, robust) and log **AUROC(`q_int`, post-intervention success)** early-vs-late to test whether the signal is *ever* discriminative. If AUROC stays ≈0.5, the fix has to be the numerator (C / temporal credit), and no rescaling will rescue replay priority.
 
 ---
+
+---
+
+## Every run (per-run records)
+
+Generated from the raw run folders in `results/` by `results/analysis/scripts/run_tables.py` (2026-12-02); do not edit by hand, re-run the script. For each campaign: the arms, a noise check (are the differences larger than the run-to-run noise?), every pair, and a table of the individual runs (cells) with what happened in each.
+
+<!-- RUNS:B1 START -->
+### Every run: Structural ablation: HIL-SERL, first ensemble, critics' score
+
+*36 runs, 36 with a ruler result; first machine, original platform. Generated from the raw run folders by `results/analysis/scripts/run_tables.py`; do not edit by hand.*
+
+**Learning curves:** at the top of this document.
+
+**Budget and measurement** (read from the runs' own files; definitions and history in `docs/thesis/training_budget_and_measurement.md`): cap 50 000 environment steps; the run stops when ≥ 0.9 of the last 20 training episodes succeed without help, confirmed by a 5-pose mini-evaluation ≥ 0.6; asynchronous learner, about 0.44 learner updates per environment step (checkpoint steps are learner steps, not environment steps); no warm start. Checkpoints are saved every 1 000 learner steps and all of them (no limit in the run command; the trainer keeps up to 100) are kept. The ruler scores the newest kept checkpoints: 16 (range 10–24) per run, with 9 trials each (9 start poses (lateral offsets -16 to +16 mm in 4 mm steps, yaw 0) on the cuboid, 1 attempt each, deterministic policy; grid `d0721170`). *Evaluation success* = the best mean over 3 consecutive scored checkpoints (27 trials); *last checkpoint* = the last scored one. With the asynchronous learner, checkpoint steps cannot be mapped exactly to environment steps; no success-at-a-budget curve is reported for this campaign.
+
+**Arms** (ruler = best window of three checkpoints; seed spread = median over operators of max − min ruler success across that operator's seeds)
+
+| arm | runs | ruler mean | ruler min–max | last checkpoint mean | seed spread | help | first success without help (median) |
+|---|---|---|---|---|---|---|---|
+| HIL-SERL (`hilserl`) | 12 | 87 % | 41 %–100 % | 95 % | 9 % | 53 % | 19 135 |
+| first ensemble (K 10, M 2) (`logged`) | 12 | 68 % | 4 %–100 % | 65 % | 7 % | 55 % | 29 727 |
+| first ensemble + critics' score (`quality`) | 12 | 51 % | 0 %–100 % | 53 % | 11 % | 59 % | 21 498 |
+
+**Noise check** (pairs = same operator and seed in both arms; mean difference of ruler success in percentage points, positive = the first arm is better; *without the most extreme pair* repeats the mean after removing the pair with the largest difference)
+
+| contrast | pairs | wins / losses / ties | mean difference | sign test p | Wilcoxon p | without the most extreme pair | reading |
+|---|---|---|---|---|---|---|---|
+| first ensemble (K 10, M 2) vs HIL-SERL | 12 | 4 / 6 / 2 | -18.5 pp | 0.754 | 0.105 | -11.8 pp (dropped int00 s0: -92.6 pp) | not distinguishable |
+| first ensemble (K 10, M 2) vs HIL-SERL (experts and intermediates) | 8 | 3 / 3 / 2 | -12.5 pp | 1.000 | 0.531 | -1.1 pp (dropped int00 s0: -92.6 pp) | driven by one pair: without it the difference shrinks or reverses |
+| first ensemble + critics' score vs HIL-SERL | 12 | 1 / 11 / 0 | -35.8 pp | 0.006 | 0.004 | -31.0 pp (dropped int00 s0: -88.9 pp) | consistent: holds pair by pair and without the most extreme pair |
+| first ensemble + critics' score vs first ensemble (K 10, M 2) | 12 | 2 / 8 / 2 | -17.3 pp | 0.109 | 0.014 | -10.8 pp (dropped nov00 s0: -88.9 pp) | suggestive, not significant |
+
+**Pair by pair** (ruler success in %, first arm / reference, per operator and seed)
+
+| contrast | operator, seed: first arm / reference |
+|---|---|
+| first ensemble (K 10, M 2) vs HIL-SERL | exp00 s0: 100/89, exp00 s1: 96/93, exp01 s0: 93/100, exp01 s1: 100/96, int00 s0: 4/96, int00 s1: 70/70, int01 s0: 89/89, int01 s1: 81/100, nov00 s0: 89/85, nov00 s1: 78/93, nov01 s0: 7/41, nov01 s1: 11/89 |
+| first ensemble (K 10, M 2) vs HIL-SERL (experts and intermediates) | exp00 s0: 100/89, exp00 s1: 96/93, exp01 s0: 93/100, exp01 s1: 100/96, int00 s0: 4/96, int00 s1: 70/70, int01 s0: 89/89, int01 s1: 81/100 |
+| first ensemble + critics' score vs HIL-SERL | exp00 s0: 100/89, exp00 s1: 81/93, exp01 s0: 96/100, exp01 s1: 89/96, int00 s0: 7/96, int00 s1: 52/70, int01 s0: 85/89, int01 s1: 81/100, nov00 s0: 0/85, nov00 s1: 15/93, nov01 s0: 0/41, nov01 s1: 4/89 |
+| first ensemble + critics' score vs first ensemble (K 10, M 2) | exp00 s0: 100/100, exp00 s1: 81/96, exp01 s0: 96/93, exp01 s1: 89/100, int00 s0: 7/4, int00 s1: 52/70, int01 s0: 85/89, int01 s1: 81/81, nov00 s0: 0/89, nov00 s1: 15/78, nov01 s0: 0/7, nov01 s1: 4/11 |
+
+**Steps to convergence** (definition and comparability in `docs/thesis/steps_to_convergence.md`)
+
+The environment step at which a run first met its campaign's stop rule: at least 90 % of the last 20 training episodes solved without help, confirmed by a mini-evaluation of at least 60 %. A run that reached its cap without meeting it did *not converge*: it counts as later than every run that did, and with its cap in means and medians (so these are lower bounds, marked `>` or `≥`). Left out: 1 cut short.
+
+| arm | valid runs | converged | median | fastest–slowest converged | mean | median by tier (converged / valid) |
+|---|---|---|---|---|---|---|
+| HIL-SERL (`hilserl`) | 12 | 12 | 28 656 | 21 902–49 562 | 30 812 | expert 28 712 (4/4), intermediate 26 079 (4/4), novice 30 052 (4/4) |
+| first ensemble (K 10, M 2) (`logged`) | 12 | 7 | 43 795 | 28 565–45 702 | ≥ 42 880 | expert 39 676 (4/4), intermediate > 47 851 (2/4), novice > 50 000 (1/4) |
+| first ensemble + critics' score (`quality`) | 11 | 7 | 44 070 | 22 224–44 907 | ≥ 38 946 | expert 39 166 (4/4), intermediate 28 728 (3/4), novice > 50 000 (0/3) |
+
+Pairs of the same operator and seed, positive difference = the first arm converges **sooner** (environment steps; a run that did not converge counts with its cap). The sign test uses only which run converged first. Differences below 300 steps count as ties: they only show when an episode happened to end. No correction for the number of comparisons.
+
+| contrast | pairs | sooner / later / tie | not converged (first arm / reference) | mean difference | sign test p | Wilcoxon p | without the most extreme pair | reading |
+|---|---|---|---|---|---|---|---|---|
+| first ensemble (K 10, M 2) vs HIL-SERL | 12 | 1 / 11 / 0 | 5 / 0 | −12 068 | 0.006 | 0.005 | −10 821, p 0.012 (dropped int00 s1: −25 792) | consistent: holds pair by pair and without the most extreme pair |
+| first ensemble (K 10, M 2) vs HIL-SERL (experts and intermediates) | 8 | 1 / 7 / 0 | 2 / 0 | −10 017 | 0.070 | 0.055 | −7 764, p 0.125 (dropped int00 s1: −25 792) | suggestive, not significant |
+| first ensemble + critics' score vs HIL-SERL | 11 | 3 / 8 / 0 | 4 / 0 | −8 225 | 0.227 | 0.019 | −6 881, p 0.344 (dropped nov01 s1: −21 660) | not distinguishable |
+| first ensemble + critics' score vs first ensemble (K 10, M 2) | 11 | 4 / 4 / 3 | 4 / 4 | +3 287 | 1.000 | 0.461 | +1 446, p 1.000 (dropped int00 s1: +21 692) | not distinguishable |
+
+**Individual runs (cells)**, one row per operator and seed (ruler at every checkpoint: one digit per checkpoint = poses solved out of 9, in checkpoint order; *steps* = environment steps of training; *help* = share of training steps under operator control; checkpoint steps are learner steps, and the asynchronous learner of the original platform made about 0.45 updates per environment step)
+
+| run | tier | seed | ruler | last ckpt | ruler per checkpoint (first–last ckpt step) | how it ended | steps to convergence | steps | help | takeovers | first success without help | what happened |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `hilserl_exp00_s0` | expert | 0 | 89 % | 100 % | `00000795879` (1 000–10 793) | converged at 24 540 (mini-eval) | 24 540 | 24 541 | 63 % | 485 | 11 284 | falls back after learning (1 checkpoint at least 4 poses below the best so far) |
+| `hilserl_exp00_s1` | expert | 1 | 93 % | 100 % | `00000300799` (1 000–10 726) | converged at 24 201 (mini-eval) | 24 201 | 24 202 | 60 % | 467 | 19 417 |  |
+| `hilserl_exp01_s0` | expert | 0 | 100 % | 100 % | `00020000000000178978999` (1 000–22 063) | converged at 49 562 (mini-eval) | 49 562 | 49 563 | 60 % | 925 | 35 724 |  |
+| `hilserl_exp01_s1` | expert | 1 | 96 % | 100 % | `000100005798899` (1 000–14 628) | converged at 32 885 (mini-eval) | 32 885 | 32 886 | 63 % | 678 | 18 854 |  |
+| `hilserl_int00_s0` | intermediate | 0 | 96 % | 100 % | `00000000000000249899` (1 000–19 600) | converged at 44 247 (mini-eval) | 44 247 | 44 248 | 54 % | 522 | 32 965 |  |
+| `hilserl_int00_s1` | intermediate | 1 | 70 % | 67 % | `00000020586` (1 000–10 855) | converged at 24 208 (mini-eval) | 24 208 | 24 209 | 50 % | 273 | 20 372 |  |
+| `hilserl_int01_s0` | intermediate | 0 | 89 % | 100 % | `0000000360789` (1 000–12 422) | converged at 27 950 (mini-eval) | 27 950 | 27 951 | 53 % | 327 | 14 766 | falls back after learning (1 checkpoint at least 4 poses below the best so far) |
+| `hilserl_int01_s1` | intermediate | 1 | 100 % | 100 % | `0000000999` (1 000–9 537) | converged at 21 902 (mini-eval) | 21 902 | 21 903 | 39 % | 208 | 11 651 |  |
+| `hilserl_nov00_s0` | novice | 0 | 85 % | 100 % | `000000001057689` (1 000–14 270) | converged at 31 805 (mini-eval) | 31 805 | 31 806 | 48 % | 238 | 26 560 |  |
+| `hilserl_nov00_s1` | novice | 1 | 93 % | 100 % | `0000000008889` (1 000–12 730) | converged at 28 972 (mini-eval) | 28 972 | 28 973 | 49 % | 211 | 17 175 |  |
+| `hilserl_nov01_s0` | novice | 0 | 41 % | 78 % | `00000002110137` (1 000–13 709) | converged at 31 131 (mini-eval) | 31 131 | 31 132 | 52 % | 246 | 21 555 | best window and last checkpoint differ by 37 pp |
+| `hilserl_nov01_s1` | novice | 1 | 89 % | 100 % | `0004005963789` (1 000–12 500) | converged at 28 340 (mini-eval) | 28 340 | 28 341 | 47 % | 198 | 11 005 | falls back after learning (1 checkpoint at least 4 poses below the best so far) |
+| `logged_exp00_s0` | expert | 0 | 100 % | 100 % | `0000001031245389999` (1 000–18 853) | converged at 41 888 (mini-eval) | 41 888 | 41 889 | 61 % | 777 | 20 573 | 777 takeovers logged; 623 flagged by the filters but kept (this mode only logs them); by outcome_filter 421, safety_veto 202 |
+| `logged_exp00_s1` | expert | 1 | 96 % | 89 % | `0000300010151998` (1 000–15 270) | converged at 34 125 (mini-eval) | 34 125 | 34 126 | 65 % | 678 | 12 281 | 678 takeovers logged; 539 flagged by the filters but kept (this mode only logs them); by outcome_filter 381, safety_veto 158 |
+| `logged_exp01_s0` | expert | 0 | 93 % | 100 % | `00000000000659799` (1 000–16 862) | converged at 40 470 (mini-eval) | 40 470 | 40 471 | 65 % | 787 | 21 844 | 787 takeovers logged; 701 flagged by the filters but kept (this mode only logs them); by outcome_filter 530, safety_veto 171 |
+| `logged_exp01_s1` | expert | 1 | 100 % | 100 % | `000000000120097999` (1 000–17 356) | converged at 38 883 (mini-eval) | 38 883 | 38 884 | 61 % | 752 | 24 663 | 752 takeovers logged; 615 flagged by the filters but kept (this mode only logs them); by outcome_filter 461, safety_veto 154 |
+| `logged_int00_s0` | intermediate | 0 | 4 % | 0 % | `00000000000000000000010` (1 000–22 224) | budget reached, not converged | not converged (> 50 000) | 49 722 | 54 % | 568 | 47 505 | 568 takeovers logged; 551 flagged by the filters but kept (this mode only logs them); by outcome_filter 413, safety_veto 138 |
+| `logged_int00_s1` | intermediate | 1 | 70 % | 67 % | `00020000005010004264936` (1 000–22 290) | budget reached, not converged | not converged (> 50 000) | 49 912 | 55 % | 589 | 42 833 | falls back after learning (1 checkpoint at least 4 poses below the best so far); 589 takeovers logged; 562 flagged by the filters but kept (this mode only logs them); by outcome_filter 426, safety_veto 136 |
+| `logged_int01_s0` | intermediate | 0 | 89 % | 67 % | `000000000200133107896` (1 000–20 386) | converged at 45 702 (mini-eval) | 45 702 | 45 703 | 52 % | 526 | 33 801 | 526 takeovers logged; 498 flagged by the filters but kept (this mode only logs them); by outcome_filter 371, safety_veto 127 |
+| `logged_int01_s1` | intermediate | 1 | 81 % | 89 % | `0000010015688` (1 000–12 592) | converged at 28 565 (mini-eval) | 28 565 | 28 566 | 48 % | 316 | 25 048 | 316 takeovers logged; 304 flagged by the filters but kept (this mode only logs them); by outcome_filter 224, safety_veto 80 |
+| `logged_nov00_s0` | novice | 0 | 89 % | 89 % | `000000000000011002565798` (1 000–23 409) | budget reached, not converged | not converged (> 50 000) | 49 915 | 49 % | 375 | 31 047 | 375 takeovers logged; 369 flagged by the filters but kept (this mode only logs them); by safety_veto 58, outcome_filter 311 |
+| `logged_nov00_s1` | novice | 1 | 78 % | 78 % | `0000000000009397` (1 000–15 487) | converged at 34 930 (mini-eval) | 34 930 | 34 931 | 51 % | 275 | 29 727 | falls back after learning (1 checkpoint at least 4 poses below the best so far); 275 takeovers logged; 270 flagged by the filters but kept (this mode only logs them); by outcome_filter 228, safety_veto 42 |
+| `logged_nov01_s0` | novice | 0 | 7 % | 0 % | `00000000000000101000000` (1 000–22 240) | budget reached, not converged | not converged (> 50 000) | 49 800 | 53 % | 387 | – | no success without help in training; 387 takeovers logged; 387 flagged by the filters but kept (this mode only logs them); by safety_veto 47, outcome_filter 340 |
+| `logged_nov01_s1` | novice | 1 | 11 % | 0 % | `00000000010000000300000` (1 000–22 272) | budget reached, not converged | not converged (> 50 000) | 49 861 | 52 % | 383 | 31 738 | 383 takeovers logged; 378 flagged by the filters but kept (this mode only logs them); by outcome_filter 320, safety_veto 58 |
+| `quality_exp00_s0` | expert | 0 | 100 % | 100 % | `0004100000209999` (1 000–15 316) | converged at 34 263 (mini-eval) | 34 263 | 34 264 | 70 % | 716 | 26 864 | 716 takeovers logged; 191 dropped; by safety_veto 191 |
+| `quality_exp00_s1` | expert | 1 | 81 % | 100 % | `0000025589` (1 000–9 806) | converged at 22 224 (mini-eval) | 22 224 | 22 225 | 65 % | 446 | 16 113 | 446 takeovers logged; 105 dropped; by safety_veto 105 |
+| `quality_exp01_s0` | expert | 0 | 96 % | 100 % | `000000100000024499899` (1 000–20 122) | converged at 44 907 (mini-eval) | 44 907 | 44 908 | 64 % | 891 | 29 645 | 891 takeovers logged; 207 dropped; by safety_veto 207 |
+| `quality_exp01_s1` | expert | 1 | 89 % | 89 % | `00000010011155657798` (1 000–19 672) | converged at 44 070 (mini-eval) | 44 070 | 44 071 | 60 % | 801 | 25 613 | 801 takeovers logged; 198 dropped; by safety_veto 198 |
+| `quality_int00_s0` | intermediate | 0 | 7 % | 0 % | `00000000000010100100000` (1 000–22 287) | budget reached, not converged | not converged (> 50 000) | 49 812 | 60 % | 621 | – | no success without help in training; 621 takeovers logged; 149 dropped; by safety_veto 149 |
+| `quality_int00_s1` | intermediate | 1 | 52 % | 78 % | `0000006105167` (1 000–12 739) | converged at 28 308 (mini-eval) | 28 308 | 28 309 | 53 % | 338 | 20 324 | falls back after learning (3 checkpoints at least 4 poses below the best so far); 338 takeovers logged; 72 dropped; by safety_veto 72 |
+| `quality_int01_s0` | intermediate | 0 | 85 % | 67 % | `000000166896` (1 000–11 255) | converged at 25 488 (mini-eval) | 25 488 | 25 489 | 60 % | 329 | 18 767 | 329 takeovers logged; 77 dropped; by safety_veto 77 |
+| `quality_int01_s1` | intermediate | 1 | 81 % | 100 % | `0000100165499` (1 000–12 924) | converged at 29 149 (mini-eval) | 29 149 | 29 150 | 56 % | 366 | 21 498 | 366 takeovers logged; 87 dropped; by safety_veto 87 |
+| `quality_nov00_s0` | novice | 0 | 0 % | 0 % | `0000000000000000` (1 000–16 000) | stopped, not converged; traceback in log | – (cut short) | 36 900 | 54 % | 304 | – | stopped at about 16 000 of 50 000 steps (disk full) and was scored as it was; never solved a ruler pose; no success without help in training; 304 takeovers logged; 45 dropped; by safety_veto 45 |
+| `quality_nov00_s1` | novice | 1 | 15 % | 0 % | `00001000000000010012100` (1 000–22 211) | budget reached, not converged | not converged (> 50 000) | 49 876 | 53 % | 401 | – | no success without help in training; 989 takeovers logged; 110 dropped; by safety_veto 110 |
+| `quality_nov01_s0` | novice | 0 | 0 % | 0 % | `00000000000000000000000` (1 000–22 243) | budget reached, not converged | not converged (> 50 000) | 49 800 | 54 % | 411 | – | never solved a ruler pose; no success without help in training; 411 takeovers logged; 51 dropped; by safety_veto 51 |
+| `quality_nov01_s1` | novice | 1 | 4 % | 0 % | `00000000000001000000000` (1 000–22 225) | budget reached, not converged | not converged (> 50 000) | 49 800 | 55 % | 408 | – | no success without help in training; 408 takeovers logged; 55 dropped; by safety_veto 55 |
+
+<!-- RUNS:B1 END -->
