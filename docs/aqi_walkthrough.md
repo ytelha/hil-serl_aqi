@@ -1,5 +1,8 @@
 # AQI-HIL-SERL Walkthrough
 
+<!-- status-2026-11-27 -->
+> **How the thesis studies use AQI (27 Nov 2026).** The asking gate is used with the critics' disagreement alone (`trigger_terms: [uncertainty]`), as a quantile of recent steps (15 % in the final study and phase 3), with requests held up to 30 steps. Corrections are graded with the behavioural score; the counterfactual advantage described below was found inverted (`counterfactual_score_study.md`). The default hard filters (outcome filter) are switched off in the studies, and imitation is an explicit arm (`bc_loss_weight` 0.1, `quality_gamma` 0). Current state: `thesis/README.md`.
+
 This document describes the **Active and Quality-Aware Intervention
 HIL-SERL (AQI-HIL-SERL)** extension of this repository, implementing the
 research proposal *"Active and Quality-Aware Human-in-the-Loop

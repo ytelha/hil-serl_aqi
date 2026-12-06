@@ -1,0 +1,786 @@
+{
+ "A1": {
+  "camp": "A1",
+  "title": "HIL-SERL by operator skill (geometric operators, 3 seeds)",
+  "caption": "HIL-SERL by operator skill (geometric operators, 3 seeds) (first machine, original platform; 3 runs per line). Mean over the runs ± 1 standard deviation. Stopped runs keep their last value; a line turns pale once half of its runs have stopped. No training curves: this early campaign has no episode records. The ruler is drawn over learner updates, because the asynchronous learner's checkpoints cannot be placed on environment steps.",
+  "panels": [
+   "ruler",
+   "conv"
+  ],
+  "file": "A1.png",
+  "runs": 9
+ },
+ "A2": {
+  "camp": "A2",
+  "title": "HIL-SERL by operator skill (geometric operators, 5 seeds)",
+  "caption": "HIL-SERL by operator skill (geometric operators, 5 seeds) (first machine, original platform; 5 runs per line). Mean over the runs ± 1 standard deviation. Stopped runs keep their last value; a line turns pale once half of its runs have stopped. The ruler is drawn over learner updates, because the asynchronous learner's checkpoints cannot be placed on environment steps.",
+  "panels": [
+   "ruler",
+   "success",
+   "alone",
+   "help",
+   "time",
+   "conv"
+  ],
+  "file": "A2.png",
+  "runs": 15
+ },
+ "A3": {
+  "camp": "A3",
+  "title": "HIL-SERL with demonstration pre-training, by operator skill",
+  "caption": "HIL-SERL with demonstration pre-training, by operator skill (first machine, original platform; 3 runs per line). Mean over the runs ± 1 standard deviation. Stopped runs keep their last value; a line turns pale once half of its runs have stopped. No training curves: this early campaign has no episode records. The ruler is drawn over learner updates, because the asynchronous learner's checkpoints cannot be placed on environment steps.",
+  "panels": [
+   "ruler",
+   "conv"
+  ],
+  "file": "A3.png",
+  "runs": 9
+ },
+ "A4": {
+  "camp": "A4",
+  "title": "HIL-SERL by operator skill (policy-oracle operators)",
+  "caption": "HIL-SERL by operator skill (policy-oracle operators) (first machine, original platform; 3 runs per line). Mean over the runs ± 1 standard deviation. Stopped runs keep their last value; a line turns pale once half of its runs have stopped. The ruler is drawn over learner updates, because the asynchronous learner's checkpoints cannot be placed on environment steps.",
+  "panels": [
+   "ruler",
+   "success",
+   "alone",
+   "help",
+   "time",
+   "conv"
+  ],
+  "file": "A4.png",
+  "runs": 9
+ },
+ "B1": {
+  "camp": "B1",
+  "title": "HIL-SERL, the first ensemble, and the ensemble with the critics' score",
+  "caption": "HIL-SERL, the first ensemble, and the ensemble with the critics' score (first machine, original platform; runs per line: HIL-SERL 12, first ensemble 12, first ensemble + critics' score 11). Mean over the runs ± 1 standard deviation. Stopped runs keep their last value; a line turns pale once half of its runs have stopped. The ruler is drawn over learner updates, because the asynchronous learner's checkpoints cannot be placed on environment steps.",
+  "panels": [
+   "ruler",
+   "success",
+   "alone",
+   "help",
+   "time",
+   "conv"
+  ],
+  "file": "B1.png",
+  "runs": 35
+ },
+ "B2": {
+  "camp": "B2",
+  "title": "HIL-SERL and the fixed ensemble",
+  "caption": "HIL-SERL and the fixed ensemble (first machine, original platform; 18 runs per line). Mean over the runs ± 1 standard deviation. Stopped runs keep their last value; a line turns pale once half of its runs have stopped. The ruler is drawn over learner updates, because the asynchronous learner's checkpoints cannot be placed on environment steps.",
+  "panels": [
+   "ruler",
+   "success",
+   "alone",
+   "help",
+   "time",
+   "conv"
+  ],
+  "file": "B2.png",
+  "runs": 36
+ },
+ "C1": {
+  "camp": "C1",
+  "title": "Critics' score as replay priority, first study (confounded)",
+  "caption": "Critics' score as replay priority, first study (confounded) (first machine, original platform; 9 runs per line). Mean over the runs ± 1 standard deviation. Stopped runs keep their last value; a line turns pale once half of its runs have stopped. The ruler is drawn over learner updates, because the asynchronous learner's checkpoints cannot be placed on environment steps.",
+  "panels": [
+   "ruler",
+   "success",
+   "alone",
+   "help",
+   "time",
+   "conv"
+  ],
+  "file": "C1.png",
+  "runs": 18
+ },
+ "C2": {
+  "camp": "C2",
+  "title": "Critics' score as replay priority, experts and intermediates (confounded)",
+  "caption": "Critics' score as replay priority, experts and intermediates (confounded) (first machine, original platform; 6 runs per line). Mean over the runs ± 1 standard deviation. Stopped runs keep their last value; a line turns pale once half of its runs have stopped. The ruler is drawn over learner updates, because the asynchronous learner's checkpoints cannot be placed on environment steps.",
+  "panels": [
+   "ruler",
+   "success",
+   "alone",
+   "help",
+   "time",
+   "conv"
+  ],
+  "file": "C2.png",
+  "runs": 12
+ },
+ "C3": {
+  "camp": "C3",
+  "title": "Critics' score with warm-up and stabilisers (confounded)",
+  "caption": "Critics' score with warm-up and stabilisers (confounded) (first machine, original platform; 6 runs per line). Mean over the runs ± 1 standard deviation. Stopped runs keep their last value; a line turns pale once half of its runs have stopped. The ruler is drawn over learner updates, because the asynchronous learner's checkpoints cannot be placed on environment steps.",
+  "panels": [
+   "ruler",
+   "success",
+   "alone",
+   "help",
+   "time",
+   "conv"
+  ],
+  "file": "C3.png",
+  "runs": 12
+ },
+ "C4": {
+  "camp": "C4",
+  "title": "Critics' score on a healthy critic (one run per tier)",
+  "caption": "Critics' score on a healthy critic (one run per tier) (first machine, original platform; one run per line, so without a band). Mean over the runs. Stopped runs keep their last value; a line turns pale once half of its runs have stopped. The ruler is drawn over learner updates, because the asynchronous learner's checkpoints cannot be placed on environment steps.",
+  "panels": [
+   "ruler",
+   "success",
+   "alone",
+   "help",
+   "time",
+   "conv"
+  ],
+  "file": "C4.png",
+  "runs": 3
+ },
+ "C5": {
+  "camp": "C5",
+  "title": "Behavioural score diagnostic (one run per tier)",
+  "caption": "Behavioural score diagnostic (one run per tier) (first machine, original platform; one run per line, so without a band). Mean over the runs. Stopped runs keep their last value; a line turns pale once half of its runs have stopped. The ruler is drawn over learner updates, because the asynchronous learner's checkpoints cannot be placed on environment steps.",
+  "panels": [
+   "ruler",
+   "success",
+   "alone",
+   "help",
+   "time",
+   "conv"
+  ],
+  "file": "C5.png",
+  "runs": 3
+ },
+ "D1": {
+  "camp": "D1",
+  "title": "Asking: validity of the critics' disagreement, by operator skill",
+  "caption": "Asking: validity of the critics' disagreement, by operator skill (first machine, original platform; 3 runs per line). Mean over the runs ± 1 standard deviation. Stopped runs keep their last value; a line turns pale once half of its runs have stopped. The ruler is drawn over learner updates, because the asynchronous learner's checkpoints cannot be placed on environment steps.",
+  "panels": [
+   "ruler",
+   "success",
+   "alone",
+   "help",
+   "time",
+   "conv"
+  ],
+  "file": "D1.png",
+  "runs": 9
+ },
+ "D2": {
+  "camp": "D2",
+  "title": "Asking: first experiment (fixed threshold)",
+  "caption": "Asking: first experiment (fixed threshold) (first machine, original platform; 18 runs per line). Mean over the runs ± 1 standard deviation. Stopped runs keep their last value; a line turns pale once half of its runs have stopped. The ruler is drawn over learner updates, because the asynchronous learner's checkpoints cannot be placed on environment steps.",
+  "panels": [
+   "ruler",
+   "success",
+   "alone",
+   "help",
+   "time",
+   "conv"
+  ],
+  "file": "D2.png",
+  "runs": 72
+ },
+ "D3-a": {
+  "camp": "D3",
+  "title": "Asking: how often the robot asks",
+  "caption": "Asking: how often the robot asks (first machine, original platform; 18 runs per line). Mean over the runs ± 1 standard deviation. Stopped runs keep their last value; a line turns pale once half of its runs have stopped. The ruler is drawn over learner updates, because the asynchronous learner's checkpoints cannot be placed on environment steps.",
+  "panels": [
+   "ruler",
+   "success",
+   "alone",
+   "help",
+   "time",
+   "conv"
+  ],
+  "file": "D3-a.png",
+  "runs": 90
+ },
+ "D3-b": {
+  "camp": "D3",
+  "title": "Asking at 30 % against random requests",
+  "caption": "Asking at 30 % against random requests (first machine, original platform; 18 runs per line). Mean over the runs ± 1 standard deviation. Stopped runs keep their last value; a line turns pale once half of its runs have stopped. The ruler is drawn over learner updates, because the asynchronous learner's checkpoints cannot be placed on environment steps.",
+  "panels": [
+   "ruler",
+   "success",
+   "alone",
+   "help",
+   "time",
+   "conv"
+  ],
+  "file": "D3-b.png",
+  "runs": 54
+ },
+ "C11-a": {
+  "camp": "C11",
+  "title": "Perfect quality score, with and without asking",
+  "caption": "Perfect quality score, with and without asking (first machine, original platform; runs per line: operator decides 18, perfect score 18, asks 30 % 18, asks 30 % + perfect score 18, asks 30 % + critics' score 17). Mean over the runs ± 1 standard deviation. Stopped runs keep their last value; a line turns pale once half of its runs have stopped. The ruler is drawn over learner updates, because the asynchronous learner's checkpoints cannot be placed on environment steps.",
+  "panels": [
+   "ruler",
+   "success",
+   "alone",
+   "help",
+   "time",
+   "conv"
+  ],
+  "file": "C11-a.png",
+  "runs": 89
+ },
+ "C11p": {
+  "camp": "C11p",
+  "title": "Novices with 20 demonstrations",
+  "caption": "Novices with 20 demonstrations (first machine, original platform; 6 runs per line). Mean over the runs ± 1 standard deviation. Stopped runs keep their last value; a line turns pale once half of its runs have stopped. The ruler is drawn over learner updates, because the asynchronous learner's checkpoints cannot be placed on environment steps.",
+  "panels": [
+   "ruler",
+   "success",
+   "alone",
+   "help",
+   "time",
+   "conv"
+  ],
+  "file": "C11p.png",
+  "runs": 18
+ },
+ "NT-a": {
+  "camp": "NT",
+  "title": "Novice test: filters and score without imitation",
+  "caption": "Novice test: filters and score without imitation (first machine, original platform; runs per line: keep everything 6, hard filters only 5, score as replay priority only 6). Mean over the runs ± 1 standard deviation. Stopped runs keep their last value; a line turns pale once half of its runs have stopped. The ruler is drawn over learner updates, because the asynchronous learner's checkpoints cannot be placed on environment steps.",
+  "panels": [
+   "ruler",
+   "success",
+   "alone",
+   "help",
+   "time",
+   "conv"
+  ],
+  "file": "NT-a.png",
+  "runs": 17
+ },
+ "NT-b": {
+  "camp": "NT",
+  "title": "Novice test: the arms with imitation",
+  "caption": "Novice test: the arms with imitation (first machine, original platform; 6 runs per line). Mean over the runs ± 1 standard deviation. Stopped runs keep their last value; a line turns pale once half of its runs have stopped. The ruler is drawn over learner updates, because the asynchronous learner's checkpoints cannot be placed on environment steps.",
+  "panels": [
+   "ruler",
+   "success",
+   "alone",
+   "help",
+   "time",
+   "conv"
+  ],
+  "file": "NT-b.png",
+  "runs": 24
+ },
+ "LAD-a": {
+  "camp": "LAD",
+  "title": "Ladder: HIL-SERL from the original to the revised platform",
+  "caption": "Ladder: HIL-SERL from the original to the revised platform (first machine; 3 runs per line). Mean over the runs ± 1 standard deviation. Stopped runs keep their last value; a line turns pale once half of its runs have stopped. The ruler is drawn over learner updates, because the asynchronous learner's checkpoints cannot be placed on environment steps.",
+  "panels": [
+   "ruler",
+   "success",
+   "alone",
+   "help",
+   "time",
+   "conv"
+  ],
+  "file": "LAD-a.png",
+  "runs": 18
+ },
+ "LAD-b": {
+  "camp": "LAD",
+  "title": "Ladder: the revised platform without one change",
+  "caption": "Ladder: the revised platform without one change (first machine; 3 runs per line). Mean over the runs ± 1 standard deviation. Stopped runs keep their last value; a line turns pale once half of its runs have stopped.",
+  "panels": [
+   "ruler",
+   "success",
+   "alone",
+   "help",
+   "time",
+   "conv"
+  ],
+  "file": "LAD-b.png",
+  "runs": 12
+ },
+ "ABL-a": {
+  "camp": "ABL",
+  "title": "Ensemble-fix ablation: main arms",
+  "caption": "Ensemble-fix ablation: main arms (first machine, new stack; 12 runs per line). Mean over the runs ± 1 standard deviation. Stopped runs keep their last value; a line turns pale once half of its runs have stopped.",
+  "panels": [
+   "ruler",
+   "success",
+   "alone",
+   "help",
+   "time",
+   "conv"
+  ],
+  "file": "ABL-a.png",
+  "runs": 60
+ },
+ "ABL-b": {
+  "camp": "ABL",
+  "title": "Ensemble-fix ablation: the other changes",
+  "caption": "Ensemble-fix ablation: the other changes (first machine, new stack; 12 runs per line). Mean over the runs ± 1 standard deviation. Stopped runs keep their last value; a line turns pale once half of its runs have stopped.",
+  "panels": [
+   "ruler",
+   "success",
+   "alone",
+   "help",
+   "time",
+   "conv"
+  ],
+  "file": "ABL-b.png",
+  "runs": 48
+ },
+ "Q1": {
+  "camp": "Q1",
+  "title": "Sometimes-careless operator: validity run, by operator skill",
+  "caption": "Sometimes-careless operator: validity run, by operator skill (second machine, new stack; 2 runs per line). Mean over the runs ± 1 standard deviation. Stopped runs keep their last value; a line turns pale once half of its runs have stopped.",
+  "panels": [
+   "ruler",
+   "success",
+   "alone",
+   "help",
+   "time",
+   "conv"
+  ],
+  "file": "Q1.png",
+  "runs": 6
+ },
+ "HR": {
+  "camp": "HR",
+  "title": "Sometimes-careless operator: keep everything, perfect and random filter",
+  "caption": "Sometimes-careless operator: keep everything, perfect and random filter (second machine, new stack; 3 runs per line). Mean over the runs ± 1 standard deviation. Stopped runs keep their last value; a line turns pale once half of its runs have stopped.",
+  "panels": [
+   "ruler",
+   "success",
+   "alone",
+   "help",
+   "time",
+   "conv"
+  ],
+  "file": "HR.png",
+  "runs": 9
+ },
+ "PIL": {
+  "camp": "PIL",
+  "title": "Discard against re-weight (behavioural score), pilot",
+  "caption": "Discard against re-weight (behavioural score), pilot (second machine, new stack; 3 runs per line). Mean over the runs ± 1 standard deviation. Stopped runs keep their last value; a line turns pale once half of its runs have stopped.",
+  "panels": [
+   "ruler",
+   "success",
+   "alone",
+   "help",
+   "time",
+   "conv"
+  ],
+  "file": "PIL.png",
+  "runs": 6
+ },
+ "CONF": {
+  "camp": "CONF",
+  "title": "Discard against re-weight (behavioural score)",
+  "caption": "Discard against re-weight (behavioural score) (second machine, new stack; 18 runs per line). Mean over the runs ± 1 standard deviation. Stopped runs keep their last value; a line turns pale once half of its runs have stopped.",
+  "panels": [
+   "ruler",
+   "success",
+   "alone",
+   "help",
+   "time",
+   "conv"
+  ],
+  "file": "CONF.png",
+  "runs": 36
+ },
+ "CSA-a": {
+  "camp": "CSA",
+  "title": "Comprehensive study: ensemble size",
+  "caption": "Comprehensive study: ensemble size (second machine, new stack; 12 runs per line). Mean over the runs ± 1 standard deviation. Stopped runs keep their last value; a line turns pale once half of its runs have stopped.",
+  "panels": [
+   "ruler",
+   "success",
+   "alone",
+   "help",
+   "time",
+   "conv"
+  ],
+  "file": "CSA-a.png",
+  "runs": 48
+ },
+ "CSA-b": {
+  "camp": "CSA",
+  "title": "Comprehensive study: asking",
+  "caption": "Comprehensive study: asking (second machine, new stack; 12 runs per line). Mean over the runs ± 1 standard deviation. Stopped runs keep their last value; a line turns pale once half of its runs have stopped.",
+  "panels": [
+   "ruler",
+   "success",
+   "alone",
+   "help",
+   "time",
+   "conv"
+  ],
+  "file": "CSA-b.png",
+  "runs": 60
+ },
+ "CSB-a": {
+  "camp": "CSB",
+  "title": "Comprehensive study: grading corrections",
+  "caption": "Comprehensive study: grading corrections (second machine, new stack; 9 runs per line). Mean over the runs ± 1 standard deviation. Stopped runs keep their last value; a line turns pale once half of its runs have stopped.",
+  "panels": [
+   "ruler",
+   "success",
+   "alone",
+   "help",
+   "time",
+   "conv"
+  ],
+  "file": "CSB-a.png",
+  "runs": 45
+ },
+ "CSB-b": {
+  "camp": "CSB",
+  "title": "Comprehensive study: published methods",
+  "caption": "Comprehensive study: published methods (second machine, new stack; runs per line: ensemble, keep everything 9, HIL-SERL 9, E2HiL 8, HiRIL 9). Mean over the runs ± 1 standard deviation. Stopped runs keep their last value; a line turns pale once half of its runs have stopped.",
+  "panels": [
+   "ruler",
+   "success",
+   "alone",
+   "help",
+   "time",
+   "conv"
+  ],
+  "file": "CSB-b.png",
+  "runs": 35
+ },
+ "F-a": {
+  "camp": "FH+FS",
+  "title": "Final study, both campaigns: asking",
+  "caption": "Final study, both campaigns: asking (second machine, revised platform; runs per line: HIL-SERL 23, ensemble, keep everything 24, asks 15 % 24, random requests 23). Mean over the runs ± 1 standard deviation. Stopped runs keep their last value; a line turns pale once half of its runs have stopped.",
+  "panels": [
+   "ruler",
+   "success",
+   "alone",
+   "help",
+   "time",
+   "conv"
+  ],
+  "file": "F-a.png",
+  "runs": 94
+ },
+ "F-b": {
+  "camp": "FH+FS",
+  "title": "Final study, both campaigns: asking and grading",
+  "caption": "Final study, both campaigns: asking and grading (second machine, revised platform; runs per line: HIL-SERL 23, ensemble, keep everything 24, discard lowest 40 % 24, asks 15 % 24, AQI (asks + discard) 24). Mean over the runs ± 1 standard deviation. Stopped runs keep their last value; a line turns pale once half of its runs have stopped.",
+  "panels": [
+   "ruler",
+   "success",
+   "alone",
+   "help",
+   "time",
+   "conv"
+  ],
+  "file": "F-b.png",
+  "runs": 119
+ },
+ "FH-a": {
+  "camp": "FH",
+  "title": "Final study, harder campaign: asking",
+  "caption": "Final study, harder campaign: asking (second machine, revised platform; 12 runs per line). Mean over the runs ± 1 standard deviation. Stopped runs keep their last value; a line turns pale once half of its runs have stopped.",
+  "panels": [
+   "ruler",
+   "success",
+   "alone",
+   "help",
+   "time",
+   "conv"
+  ],
+  "file": "FH-a.png",
+  "runs": 48
+ },
+ "FH-b": {
+  "camp": "FH",
+  "title": "Final study, harder campaign: grading and AQI",
+  "caption": "Final study, harder campaign: grading and AQI (second machine, revised platform; 12 runs per line). Mean over the runs ± 1 standard deviation. Stopped runs keep their last value; a line turns pale once half of its runs have stopped.",
+  "panels": [
+   "ruler",
+   "success",
+   "alone",
+   "help",
+   "time",
+   "conv"
+  ],
+  "file": "FH-b.png",
+  "runs": 60
+ },
+ "FS-a": {
+  "camp": "FS",
+  "title": "Final study, standard campaign: asking",
+  "caption": "Final study, standard campaign: asking (second machine, revised platform; runs per line: HIL-SERL 11, ensemble, keep everything 12, asks 15 % 12, random requests 11). Mean over the runs ± 1 standard deviation. Stopped runs keep their last value; a line turns pale once half of its runs have stopped.",
+  "panels": [
+   "ruler",
+   "success",
+   "alone",
+   "help",
+   "time",
+   "conv"
+  ],
+  "file": "FS-a.png",
+  "runs": 46
+ },
+ "FS-b": {
+  "camp": "FS",
+  "title": "Final study, standard campaign: grading and AQI",
+  "caption": "Final study, standard campaign: grading and AQI (second machine, revised platform; runs per line: HIL-SERL 11, ensemble, keep everything 12, discard lowest 40 % 12, perfect filter 12, AQI (asks + discard) 12). Mean over the runs ± 1 standard deviation. Stopped runs keep their last value; a line turns pale once half of its runs have stopped.",
+  "panels": [
+   "ruler",
+   "success",
+   "alone",
+   "help",
+   "time",
+   "conv"
+  ],
+  "file": "FS-b.png",
+  "runs": 59
+ },
+ "CH": {
+  "camp": "CH",
+  "title": "Careful-operator control, harder campaign",
+  "caption": "Careful-operator control, harder campaign (second machine, revised platform; 12 runs per line). Mean over the runs ± 1 standard deviation. Stopped runs keep their last value; a line turns pale once half of its runs have stopped.",
+  "panels": [
+   "ruler",
+   "success",
+   "alone",
+   "help",
+   "time",
+   "conv"
+  ],
+  "file": "CH.png",
+  "runs": 36
+ },
+ "CS": {
+  "camp": "CS",
+  "title": "Careful-operator control, standard campaign",
+  "caption": "Careful-operator control, standard campaign (second machine, revised platform; 12 runs per line). Mean over the runs ± 1 standard deviation. Stopped runs keep their last value; a line turns pale once half of its runs have stopped.",
+  "panels": [
+   "ruler",
+   "success",
+   "alone",
+   "help",
+   "time",
+   "conv"
+  ],
+  "file": "CS.png",
+  "runs": 36
+ },
+ "TH": {
+  "camp": "TH",
+  "title": "Careful-operator control and its rerun, harder campaign",
+  "caption": "Careful-operator control and its rerun, harder campaign (second machine, revised platform; 12 runs per line). Mean over the runs ± 1 standard deviation. Stopped runs keep their last value; a line turns pale once half of its runs have stopped.",
+  "panels": [
+   "ruler",
+   "success",
+   "alone",
+   "help",
+   "time",
+   "conv"
+  ],
+  "file": "TH.png",
+  "runs": 48
+ },
+ "TS": {
+  "camp": "TS",
+  "title": "Careful-operator control and its rerun, standard campaign",
+  "caption": "Careful-operator control and its rerun, standard campaign (second machine, revised platform; 12 runs per line). Mean over the runs ± 1 standard deviation. Stopped runs keep their last value; a line turns pale once half of its runs have stopped.",
+  "panels": [
+   "ruler",
+   "success",
+   "alone",
+   "help",
+   "time",
+   "conv"
+  ],
+  "file": "TS.png",
+  "runs": 48
+ },
+ "IM-a": {
+  "camp": "IM",
+  "title": "Imitation on the cuboid, careless and careful operators",
+  "caption": "Imitation on the cuboid, careless and careful operators (second machine, revised platform, cuboid, 6 demonstrations; 12 runs per line). Mean over the runs ± 1 standard deviation. Stopped runs keep their last value; a line turns pale once half of its runs have stopped.",
+  "panels": [
+   "ruler",
+   "success",
+   "alone",
+   "help",
+   "time",
+   "conv"
+  ],
+  "file": "IM-a.png",
+  "runs": 48
+ },
+ "IM-b": {
+  "camp": "IM",
+  "title": "Imitation on the cuboid: grading with careless operators",
+  "caption": "Imitation on the cuboid: grading with careless operators (second machine, revised platform, cuboid, 6 demonstrations; 12 runs per line). Mean over the runs ± 1 standard deviation. Stopped runs keep their last value; a line turns pale once half of its runs have stopped.",
+  "panels": [
+   "ruler",
+   "success",
+   "alone",
+   "help",
+   "time",
+   "conv"
+  ],
+  "file": "IM-b.png",
+  "runs": 48
+ },
+ "PH": {
+  "camp": "PH",
+  "title": "Harder-task pilot: hex peg",
+  "caption": "Harder-task pilot: hex peg (second machine, revised platform, hex peg (3 mm clearance, yaw alignment); runs per line: HIL-SERL 4, ensemble, keep everything 3, ensemble, imitate all 4). Mean over the runs ± 1 standard deviation. Stopped runs keep their last value; a line turns pale once half of its runs have stopped.",
+  "panels": [
+   "ruler",
+   "success",
+   "alone",
+   "help",
+   "time",
+   "conv"
+  ],
+  "file": "PH.png",
+  "runs": 11
+ },
+ "PHW": {
+  "camp": "PHW",
+  "title": "Harder-task pilot: hex peg, wider start range",
+  "caption": "Harder-task pilot: hex peg, wider start range (second machine, revised platform, hex peg, start range ±25 mm and ±0.2 rad; runs per line: HIL-SERL 3, ensemble, keep everything 3, ensemble, imitate all 4). Mean over the runs ± 1 standard deviation. Stopped runs keep their last value; a line turns pale once half of its runs have stopped.",
+  "panels": [
+   "ruler",
+   "success",
+   "alone",
+   "help",
+   "time",
+   "conv"
+  ],
+  "file": "PHW.png",
+  "runs": 10
+ },
+ "P3-a": {
+  "camp": "P3",
+  "title": "Phase 3, careless operators: grading with imitation",
+  "caption": "Phase 3, careless operators: grading with imitation (second machine, revised platform, hex peg from the wider start range (±25 mm, ±0.2 rad); 12 runs per line). Mean over the runs ± 1 standard deviation.",
+  "panels": [
+   "ruler",
+   "success",
+   "alone",
+   "help",
+   "time",
+   "conv"
+  ],
+  "file": "P3-a.png",
+  "runs": 48
+ },
+ "P3-b": {
+  "camp": "P3",
+  "title": "Phase 3: careless and careful operators, with and without imitation",
+  "caption": "Phase 3: careless and careful operators, with and without imitation (second machine, revised platform, hex peg from the wider start range (±25 mm, ±0.2 rad); 12 runs per line). Mean over the runs ± 1 standard deviation.",
+  "panels": [
+   "ruler",
+   "success",
+   "alone",
+   "help",
+   "time",
+   "conv"
+  ],
+  "file": "P3-b.png",
+  "runs": 48
+ },
+ "P3-c": {
+  "camp": "P3",
+  "title": "Phase 3, careless operators: asking",
+  "caption": "Phase 3, careless operators: asking (second machine, revised platform, hex peg from the wider start range (±25 mm, ±0.2 rad); 12 runs per line). Mean over the runs ± 1 standard deviation.",
+  "panels": [
+   "ruler",
+   "success",
+   "alone",
+   "help",
+   "time",
+   "conv"
+  ],
+  "file": "P3-c.png",
+  "runs": 48
+ },
+ "P3-d": {
+  "camp": "P3",
+  "title": "Phase 3, careless operators: asking, grading and AQI",
+  "caption": "Phase 3, careless operators: asking, grading and AQI (second machine, revised platform, hex peg from the wider start range (±25 mm, ±0.2 rad); 12 runs per line). Mean over the runs ± 1 standard deviation.",
+  "panels": [
+   "ruler",
+   "success",
+   "alone",
+   "help",
+   "time",
+   "conv"
+  ],
+  "file": "P3-d.png",
+  "runs": 48
+ },
+ "P3-e": {
+  "camp": "P3",
+  "title": "Phase 3, careless operators: E2HiL",
+  "caption": "Phase 3, careless operators: E2HiL (second machine, revised platform, hex peg from the wider start range (±25 mm, ±0.2 rad); 12 runs per line). Mean over the runs ± 1 standard deviation.",
+  "panels": [
+   "ruler",
+   "success",
+   "alone",
+   "help",
+   "time",
+   "conv"
+  ],
+  "file": "P3-e.png",
+  "runs": 36
+ },
+ "P3-f": {
+  "camp": "P3",
+  "title": "Phase 3, careful operators",
+  "caption": "Phase 3, careful operators (second machine, revised platform, hex peg from the wider start range (±25 mm, ±0.2 rad); 12 runs per line). Mean over the runs ± 1 standard deviation.",
+  "panels": [
+   "ruler",
+   "success",
+   "alone",
+   "help",
+   "time",
+   "conv"
+  ],
+  "file": "P3-f.png",
+  "runs": 60
+ },
+ "P3-g": {
+  "camp": "P3",
+  "title": "Phase 3, careless operators: what the ruler does not show",
+  "caption": "Phase 3, careless operators: what the ruler does not show (second machine, revised platform, hex peg from the wider start range (±25 mm, ±0.2 rad); 12 runs per line). Mean over the runs ± 1 standard deviation. Temperature: geometric mean and spread on a log axis.",
+  "panels": [
+   "ruler",
+   "alone",
+   "temp"
+  ],
+  "file": "P3-g.png",
+  "runs": 60
+ },
+ "U1": {
+  "camp": "U1",
+  "title": "Update-ratio pilot: two critics and the ensemble at 2 and 20 critic updates per step",
+  "caption": "Update-ratio pilot: two critics and the ensemble at 2 and 20 critic updates per step (second machine, revised platform, cuboid; 6 runs per line). Mean over the runs ± 1 standard deviation.",
+  "panels": [
+   "ruler",
+   "bias",
+   "bias_sd",
+   "alone",
+   "help",
+   "conv"
+  ],
+  "file": "U1.png",
+  "runs": 24
+ }
+}

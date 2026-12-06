@@ -8,29 +8,73 @@ and output for each piece.
 > (git-ignored; back it up). **[data_inventory.md](data_inventory.md)** maps each dataset to its source, its folder,
 > the slide or claim it supports, and the script that computed the numbers.
 
-> **Latest runs (Nov 2026), both machines in one file:** **[latest_runs_both_machines.md](latest_runs_both_machines.md)**.
-> It covers the first machine's ensemble-fix ablation ([details](ensemble_fix_ablation_results.md)) and the second
-> machine's comprehensive study ([details](comprehensive_study_results.md)): what they show together, what it means
-> for the thesis story, and one plan for going further.
+## Current state (1 Dec 2026) — read this first
 
-## The training machines — start here
+**Where the thesis stands.** Chapters 1–7 are written and contain every study up to phase 3, which the thesis
+calls **the hex study** (`thesis/`, updated 1 Dec; § 6.4 and § 6.8 are new). Chapters 1–7 have 75 of the 80 counted
+pages. The title page, literature and attachments do not count. The sampled-action test, the update-ratio pilot and
+the reserve runs are not in it yet. The draft goes to the supervisor about 18 Dec; submission is by the end of
+December.
 
-| where it ran | read first | details |
+**Phase 4, the last campaign** (built 3 Dec 2026, extended 5 Dec, widened 6 Dec; pushed 6 Dec, commit `7963d2c`;
+runs on the second machine from a fresh clone): the temperature limit and
+the operator-time controller, grading and the full method without imitation, and the critic ensemble (the Bernoulli
+mask at 0.7 / 0.8 / none, 2 / 5 / 10 / 20 critic updates per step for HIL-SERL and the ensemble, the critics' bias;
+widened 6 Dec). 308 runs on phase 3's inputs, about 13 days. Specification [../extension_phase4.md](../extension_phase4.md),
+reasons and schedule in [extension_study_plan.md](extension_study_plan.md) § 5.
+
+**Open and urgent:** keep `runs/phase3/` on the second machine. Its checkpoints are needed for the test in
+[phase3_results.md](phase3_results.md) § 7.
+
+**Reading order:**
+1. **What ran since 10 Nov, in one file:** `presentation_bundle/output/results_since_10_november.md` (local; every
+   run listed at the end).
+2. **The plan to submission:** [extension_study_plan.md](extension_study_plan.md) § 0 (phase 3 design, schedule) and
+   § 9 (thesis integration).
+3. **Phase 3's results:** [phase3_results.md](phase3_results.md) (specification:
+   [../extension_phase3.md](../extension_phase3.md)).
+4. **How a run is trained, stopped and scored**, and what every reported number means:
+   [training_budget_and_measurement.md](training_budget_and_measurement.md).
+5. **Where each dataset is and which claim it supports:** [data_inventory.md](data_inventory.md).
+6. **How fast each method converged, in every campaign (added 1 Dec 2026):**
+   [steps_to_convergence.md](steps_to_convergence.md).
+7. **How each method learned, as curves (added 1 Dec 2026):** [learning_curves.md](learning_curves.md), 52 graphs in
+   the style of the HIL-SERL and REDQ papers. Each results document shows its own graphs; the thesis has eight.
+
+**The research questions** (thesis chapter 1; the September logs below use an older numbering, noted in each):
+RQ1 operator dependency of HIL-SERL; RQ2 the critic ensemble; RQ3 asking for help when the critics disagree; RQ4
+measuring and using correction quality; RQ5 both together, and against E2HiL and HiRIL.
+
+**The studies, newest first:**
+
+| when, where | study | results document |
 |---|---|---|
-| **first training machine, latest experiments** (October 2026: asking rate, perfect grading score, more demonstrations, novice test) | **[first_machine_latest_experiments_guide.md](first_machine_latest_experiments_guide.md)** | [first_machine_asking_rate_results_and_qa_log.md](first_machine_asking_rate_results_and_qa_log.md) (σ_Q, the request gate, who answers), [first_machine_oracle_quality_results_and_qa_log.md](first_machine_oracle_quality_results_and_qa_log.md) (the quality oracle, the filter, the imitation loss) |
-| first training machine, full history (4 Sep – 31 Oct 2026, 459 cells) | [first_machine_full_history/](first_machine_full_history/) | the synthesis of every campaign and the explained logs of the September campaigns |
-| **second training machine** (24–29 Oct 2026, 58 cells, new stack: rotation control, inconsistent operator) | **[second_machine_latest_experiments_guide.md](second_machine_latest_experiments_guide.md)**, then [second_machine_synthesis.md](second_machine_synthesis.md) | [new_stack_operator_results_and_qa_log.md](new_stack_operator_results_and_qa_log.md), [inconsistent_operator_results_and_qa_log.md](inconsistent_operator_results_and_qa_log.md) |
-| **RWTH cluster** (method test 26 Sep; counterfactual study C9, 29 Sep; small E2HiL campaign 5 Nov: failed technically, rendering stall, no result) | [../counterfactual_score_study.md](../counterfactual_score_study.md) §5, [../e2hil_inconsistent_operator.md](../e2hil_inconsistent_operator.md) | `cluster/claix/README.md`, `handoff/FINDINGS_cluster_method_test.md` |
-| **the comprehensive study — results** (second machine, 5–9 Nov 2026, 168 runs: number of critics, asking rate, quality scores against HIL-SERL / E2HiL / HiRIL with a 20 % careless expert, no novice) | **[comprehensive_study_results.md](comprehensive_study_results.md)** (everything at the ceiling; asking not replicated; behavioural score valid at 0.76; HiRIL requests too short to answer; what to do next) | plan [../comprehensive_study.md](../comprehensive_study.md); data `presentation_bundle/results/study/`; configs `examples/campaigns/study/` |
-| **first machine, novice test and ladder — results** (1–6 Nov 2026, found in the full run folder on 14 Nov) | **[first_machine_novice_test_and_ladder.md](first_machine_novice_test_and_ladder.md)** (the imitation loss, not the score, collapses the novice; rotation control and one update per step remove the slow start) | raw runs `results/first_machine/campaigns/`; what was kept and why: its `README.md` |
-| **finalising the experiments — the short plan** (15 Nov 2026: what the runs already answer about asking and grading; one 84-run 2 × 2 campaign with AQI, a perfect filter and random requests; novice v2; harder task only if a pilot needs it) | **[final_experiments_plan.md](final_experiments_plan.md)** | about a week from go to results |
-| presenting both machines | **[presenting_the_training_machines.md](presenting_the_training_machines.md)** | slide map, key numbers, likely questions |
-| **both machines in one file, to show** | **[presentation_summary_both_machines.md](presentation_summary_both_machines.md)** | mechanisms with formulas and worked examples, results, what is against HIL-SERL, the weak novice, questions and glossary |
+| 1 Dec, second machine | **sampled-action ruler test:** 120 finished phase-3 policies scored with the most likely and with sampled actions, from the ruler's poses and from training's own starts; no training; all 240 scorings valid. Sampled actions drop the imitation policies from 88–100 % to 10–26 % in 72 of 72 runs, the others not at all; the starts change nothing | [sampled_ruler_results.md](sampled_ruler_results.md) (spec [../sampled_ruler.md](../sampled_ruler.md)) |
+| 1–2 Dec, second machine | **update-ratio pilot:** HIL-SERL's 2 critics and the 10-critic ensemble at 2 and 20 critic updates per environment step (REDQ's claim); standard cuboid, careful operators, 24 runs + 4 smoke runs, all valid. Both learn faster at 20, the two critics most; their over-estimation does not grow | [utd_pilot_results.md](utd_pilot_results.md) (spec [../utd_pilot.md](../utd_pilot.md)) |
+| 24 Nov – 1 Dec, second machine | **extension study phase 3** (226 runs): hex peg from the wider start; 3 experts + 3 intermediates, careful and sometimes careless; 12 + 6 arms including E2HiL; fixed budget of 20 000 steps | [phase3_results.md](phase3_results.md) |
+| 20–23 Nov, second machine | **extension study phases 0–2** (116 new runs): the careful control again, imitation of the corrections (careless and careful), the harder-task screen and hex pilots | [extension_0_2_results.md](extension_0_2_results.md) |
+| 19–20 Nov, second machine | **careful-operator control** (24 runs): the final study's keep-everything arm with operators who are never careless | [careful_control_results.md](careful_control_results.md) |
+| 15–19 Nov, second machine | **final study** (168 runs): asking × grading, every operator 40 % careless, a stronger novice, 3 and 6 demonstrations | [final_study_results.md](final_study_results.md) |
+| 1–6 Nov, first machine (received 14 Nov) | **novice test and ladder** | [first_machine_novice_test_and_ladder.md](first_machine_novice_test_and_ladder.md) |
+| early Nov, first machine | **ensemble-fix ablation** (96 runs) | [ensemble_fix_ablation_results.md](ensemble_fix_ablation_results.md) |
+| 5–9 Nov, second machine | **comprehensive study** (168 runs): number of critics, asking rate, quality scores, E2HiL and HiRIL | [comprehensive_study_results.md](comprehensive_study_results.md) |
+| 24–29 Oct, second machine | **new stack and the careless operator** (58 cells) | [second_machine_latest_experiments_guide.md](second_machine_latest_experiments_guide.md), [second_machine_synthesis.md](second_machine_synthesis.md) |
+| Sep–Oct, first machine | **original platform:** asking rate, perfect grading score, more demonstrations; full history | [first_machine_latest_experiments_guide.md](first_machine_latest_experiments_guide.md), [first_machine_full_history/](first_machine_full_history/) |
+| 26 Sep – 5 Nov, RWTH cluster | method test; counterfactual study (abandoned); small E2HiL campaign (failed technically) | [../counterfactual_score_study.md](../counterfactual_score_study.md) § 5, [../e2hil_inconsistent_operator.md](../e2hil_inconsistent_operator.md) |
 
-Never pool cells of different machines: learner updates per environment step differ (about 0.45 on the first,
-1 on the second, more on the cluster).
+Summaries written for presentations, each with its date: [latest_runs_both_machines.md](latest_runs_both_machines.md)
+(10 Nov), [presentation_summary_both_machines.md](presentation_summary_both_machines.md) (early Nov),
+[presenting_the_training_machines.md](presenting_the_training_machines.md) (3 Nov),
+[questions_index.md](questions_index.md) (4–5 Nov).
 
-## The two core files
+Never pool runs of different machines or platforms: learner updates per environment step and the operator model
+differ.
+
+---
+
+## Earlier material (September – October 2026, kept as written; old question numbering)
+
+### The two core files
 
 | file | what it gives you |
 |---|---|
@@ -86,7 +130,7 @@ Pseudocode for the algorithms chapter: **[../../tex/aqi_hil_serl_algorithms.tex]
 > ran on 4–5 Nov and separates them: the imitation loss is the cause
 > ([first_machine_novice_test_and_ladder.md](first_machine_novice_test_and_ladder.md)).
 
-## Start here (the shortest path to a result)
+### Start here (the shortest path to a result)
 
 ```bash
 # 0. one-time shell setup (see protocols for details)
@@ -106,7 +150,7 @@ nohup $PY examples/run_campaign.py --config examples/campaigns/e1_cylinder.yaml 
 
 Full step-by-step (E0–E3, ablations, human study, plotting) → **[experiment_protocols.md](experiment_protocols.md)**.
 
-## Map: thesis chapter → repo doc → artifact
+### Map: thesis chapter → repo doc → artifact
 
 | thesis chapter | read | produces |
 |---|---|---|
@@ -119,7 +163,7 @@ Full step-by-step (E0–E3, ablations, human study, plotting) → **[experiment_
 | Results & analysis | [../dependency_analysis.md](../dependency_analysis.md), [../aqi_analysis.md](../aqi_analysis.md), [experiment_protocols.md](experiment_protocols.md#rq--artifact-map-what-to-cite-in-the-thesis) | all figures |
 | Methodology / lessons learned | [rq1_campaign_engineering_log.md](rq1_campaign_engineering_log.md) | RQ1 attempt log + decision-tree diagram |
 
-## Map: RQ → metric → script → figure to cite
+### Map: RQ → metric → script → figure to cite
 
 | RQ | metric | script | figure |
 |---|---|---|---|
@@ -129,7 +173,7 @@ Full step-by-step (E0–E3, ablations, human study, plotting) → **[experiment_
 | validation | accuracy/QWK/ρ/ICC | `operator_skill.py --mode validate-synthetic` | E0 table |
 | quality-signal validity (RQ4 §11–12, RQ5) | AUROC all / clean / time-stratified / post-release, takeover-cap shares | `quality_signal_audit.py` ([doc](../quality_signal_audit.md)) | `report/quality_audit/summary.md`, `<arm>_auroc.png` |
 
-## Where results live
+### Where results live
 
 All study outputs go under `runs/<name>/` at the repo root. A campaign folder holds
 `report/dependency.{md,json}`, `report/plots/*.png`, per-cell `eval_runs/<cell>/cell.json`

@@ -51,16 +51,18 @@ existing open-source human-in-the-loop RL framework and adds two contributions:
 > full; and [docs/architecture.md](./docs/architecture.md) maps which script
 > writes and reads what.
 >
-> **Key empirical findings (read these):** the ensemble/quality results and the
-> full reasoning behind every design change live in the thesis logs —
-> [docs/thesis/rq3_structural_ablation_and_qa_log.md](./docs/thesis/rq3_structural_ablation_and_qa_log.md)
-> (the default ensemble hurts), 
-> [docs/thesis/rq4_ensemble_convergence_and_qa_log.md](./docs/thesis/rq4_ensemble_convergence_and_qa_log.md)
-> (the structural fixes that recover it, §2/§7–§10, and the quality-score
-> diagnostic + behavioral redesign, §11–§12), and
-> [docs/thesis/rq2_quality_replay_and_qa_log.md](./docs/thesis/rq2_quality_replay_and_qa_log.md)
-> (the original quality-replay critique). Start from `docs/critic_ensemble.md`
-> §4.2 and §7, which summarise these and link into the logs.
+> **Current state of the studies (December 2026):** [docs/thesis/README.md](./docs/thesis/README.md)
+> lists every study, newest first, with its results document. The studies are run from their specifications:
+> [docs/comprehensive_study.md](./docs/comprehensive_study.md) (5–9 Nov),
+> [docs/final_study.md](./docs/final_study.md) (asking × grading, 15–19 Nov),
+> [docs/extension_study.md](./docs/extension_study.md) (phases 0–2: imitation of the corrections and a harder
+> task, 20–23 Nov), [docs/extension_phase3.md](./docs/extension_phase3.md) (phase 3, the main study on the
+> hex peg, 24 Nov–1 Dec) and [docs/extension_phase4.md](./docs/extension_phase4.md) (phase 4, the last campaign:
+> the temperature limit, the operator-time controller, learning without imitation, the Bernoulli mask and the
+> critics' update rate; from 7 Dec). How a run is trained, stopped and scored is in
+> [docs/campaign_runner.md](./docs/campaign_runner.md) and [docs/eval_ruler.md](./docs/eval_ruler.md). The
+> September logs in `docs/thesis/rq*_*.md` record the early ensemble and quality-score work (old question
+> numbering); `docs/critic_ensemble.md` §4.2 and §7 summarise them.
 >
 > **Writing the thesis?** [docs/thesis/](./docs/thesis/) is the hub — the experiment
 > plan, the exact run/analyse/plot protocols, a ready-to-run campaign config, and a
@@ -160,11 +162,16 @@ allows parallel training and inference.
 **AQI-HIL-SERL** targets operator-robust insertion: the robot actively requests
 human intervention in informative/safety-critical states (critic-ensemble
 uncertainty, predicted failure, force/torque risk, OOD novelty), and scores each
-received intervention with a counterfactual advantage before using it for
-learning (quality-weighted replay priority and imitation loss, with hard
-force/torque safety vetoes and outcome filtering). Train with
-`examples/train_aqi_rlpd.py --aqi_mode={hilserl,logged,active,quality,aqi}`; the
-`hilserl` mode disables the extension and reproduces the baseline. See
+received intervention before using it for learning (replay priority, discard or
+re-weighting, and an optional imitation loss, with hard force/torque safety vetoes).
+In the thesis studies the robot asks in its most uncertain steps (a quantile of the
+critics' disagreement σ_Q, each request held for up to 30 steps so the operator can answer), and a
+behavioural score grades the corrections; the original counterfactual-advantage
+score is kept as an option but was found inverted
+([docs/counterfactual_score_study.md](./docs/counterfactual_score_study.md)). Train with
+`examples/train_aqi_rlpd.py --aqi_mode={hilserl,logged,active,quality,aqi,e2hil}`; the
+`hilserl` mode disables the extension and reproduces the baseline, `e2hil` is the
+E2HiL baseline. See
 [docs/aqi_walkthrough.md](./docs/aqi_walkthrough.md) for the method-to-code
 map, run recipes, and the offline multi-operator analysis
 (`examples/aqi_analysis.py`), and

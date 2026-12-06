@@ -1,5 +1,8 @@
 # Handoff implementation summary (2026-09-30)
 
+<!-- status-2026-11-27 -->
+> **Record of 30 Sep 2026, kept as written.** For the current state see `docs/thesis/README.md`.
+
 Record of applying the `handoff/` migration bundle (built against the
 2026-09-24 snapshot) to the training machine. All ten patches were applied in
 order with `git apply` and verified before any campaign was run.

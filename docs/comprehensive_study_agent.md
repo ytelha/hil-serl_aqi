@@ -1,5 +1,8 @@
 # The comprehensive study: instructions for the agent on the second training machine
 
+<!-- status-2026-11-27 -->
+> **Used for the comprehensive study (5–9 Nov 2026); kept as written.** Phase 3 is started from a fresh clone with `bash tools/run_phase3_unattended.sh` and `bash tools/phase3_watchdog.sh` ([extension_phase3.md](extension_phase3.md)).
+
 For the Claude working on the second training machine (Linux, RTX 5090), which gets this repo by cloning it from
 GitHub. **Nobody looks after the machine while the study runs:** your job is to set it up, start the whole study in
 one unattended run, make sure it is running, and stop. The design, the decision rules and the commands are in

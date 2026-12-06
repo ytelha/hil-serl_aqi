@@ -1,5 +1,8 @@
 # Experiment protocols — exact runbook (setup → run → save → analyse → plot)
 
+<!-- status-2026-11-27 -->
+> **September 2026 runbook, kept as written. Old question numbering** (see `experiment_plan.md`). Studies are now run from their specs (`../final_study.md`, `../extension_study.md`, `../extension_phase3.md`) with `examples/synthetic_suite.py`; the measurement protocol is `training_budget_and_measurement.md`.
+
 Companion to [experiment_plan.md](experiment_plan.md). Every command is copy-paste
 runnable and states its **working directory** and **where results are saved**. All
 study outputs live under `runs/<name>/` at the repo root.

@@ -1,5 +1,12 @@
 # Quality-signal audit — is the behavioral score real, or timing leakage?
 
+<!-- RUNS-SUMMARY START -->
+> **Run-by-run check** (every run of these campaigns is listed at the end, under [Every run (per-run records)](#every-run-per-run-records); generated from the raw runs by `results/analysis/scripts/run_tables.py`):
+>
+> - **Critics' score on a healthy critic (one run per tier):** 3 runs, all with a result. Ruler by tier: expert 89 %, intermediate 56 %, novice 70 %. *Steps to convergence* (`docs/thesis/steps_to_convergence.md`): 0 of 3 valid runs converged; median by tier: expert > 30 000, intermediate > 30 000, novice > 30 000. *Budget and measurement:* cap 30 000 env steps, stop rule not recorded in the run files, asynchronous learner; ruler 9 trials × 15 checkpoints, evaluation success = best window of 3 (see `docs/thesis/training_budget_and_measurement.md`).
+> - **Behavioural score diagnostic (one run per tier):** 3 runs, all with a result. Ruler by tier: expert 93 %, intermediate 93 %, novice 59 %. *Steps to convergence* (`docs/thesis/steps_to_convergence.md`): 1 of 3 valid runs converged; median by tier: expert > 30 000, intermediate 27 456, novice > 30 000. *Budget and measurement:* cap 30 000 env steps, stops when ≥ 0.9 of the last 20 training episodes succeed without help, confirmed by a 5-pose mini-evaluation ≥ 0.6, asynchronous learner; ruler 9 trials × 15 checkpoints, evaluation success = best window of 3 (see `docs/thesis/training_budget_and_measurement.md`).
+<!-- RUNS-SUMMARY END -->
+
 Script: [examples/quality_signal_audit.py](../examples/quality_signal_audit.py)
 (numpy only; also runs automatically in `run_campaign.py --stages analyze`).
 Tests: [tests/test_quality_audit.py](../tests/test_quality_audit.py).
@@ -169,3 +176,81 @@ Reading it:
   operator skill in this simulator.
 - **Difficulty:** a key score whose AUROC falls toward 0.5 within V(onset)
   bins mostly says "the takeover started in an easy state".
+
+---
+
+## Every run (per-run records)
+
+Generated from the raw run folders in `results/` by `results/analysis/scripts/run_tables.py` (2026-12-02); do not edit by hand, re-run the script. For each campaign: the arms, a noise check (are the differences larger than the run-to-run noise?), every pair, and a table of the individual runs (cells) with what happened in each.
+
+<!-- RUNS:C4 START -->
+### Every run: Critics' score on a healthy critic (one run per tier)
+
+*3 runs, 3 with a ruler result; first machine, original platform. Generated from the raw run folders by `results/analysis/scripts/run_tables.py`; do not edit by hand.*
+
+**Learning curves** (how to read them: [learning_curves.md](thesis/learning_curves.md))
+
+![Critics' score on a healthy critic (one run per tier)](thesis/figures/curves/C4.png)
+
+*Critics' score on a healthy critic (one run per tier) (first machine, original platform; one run per line, so without a band). Mean over the runs. Stopped runs keep their last value; a line turns pale once half of its runs have stopped. The ruler is drawn over learner updates, because the asynchronous learner's checkpoints cannot be placed on environment steps.*
+**Budget and measurement** (read from the runs' own files; definitions and history in `docs/thesis/training_budget_and_measurement.md`): cap 30 000 environment steps; the run stop rule not recorded in the run files; asynchronous learner; quality start with 5 000 warm-start updates on the demonstrations (subtracted from learner steps to get environment steps) — set in `examples/campaigns/quality_on_rq4_diag.yaml`, not recorded in this era's run command. Checkpoints are saved every 1 000 learner steps and all of them (no limit in the run command; the trainer keeps up to 100) are kept. The ruler scores the newest kept checkpoints (warm-start checkpoints not excluded): 15 per run, with 9 trials each (9 start poses (lateral offsets -16 to +16 mm in 4 mm steps, yaw 0) on the cuboid, 1 attempt each, deterministic policy; grid `d0721170`). *Evaluation success* = the best mean over 3 consecutive scored checkpoints (27 trials); *last checkpoint* = the last scored one. With the asynchronous learner, checkpoint steps cannot be mapped exactly to environment steps; no success-at-a-budget curve is reported for this campaign.
+
+**Arms** (ruler = best window of three checkpoints; seed spread = median over operators of max − min ruler success across that operator's seeds)
+
+| arm | runs | ruler mean | ruler min–max | last checkpoint mean | seed spread | help | first success without help (median) |
+|---|---|---|---|---|---|---|---|
+| quality (`quality`) | 3 | 72 % | 56 %–89 % | 70 % | – | 58 % | 22 789 |
+
+**Steps to convergence** (definition and comparability in `docs/thesis/steps_to_convergence.md`)
+
+The environment step at which a run first met its campaign's stop rule: the stop rule recorded in no run file (no run met it). A run that reached its cap without meeting it did *not converge*: it counts as later than every run that did, and with its cap in means and medians (so these are lower bounds, marked `>` or `≥`). Left out: none.
+
+| arm | valid runs | converged | median | fastest–slowest converged | mean | median by tier (converged / valid) |
+|---|---|---|---|---|---|---|
+| quality (`quality`) | 3 | 0 | > 30 000 | – | ≥ 30 000 | expert > 30 000 (0/1), intermediate > 30 000 (0/1), novice > 30 000 (0/1) |
+
+**Individual runs (cells)**, one row per operator and seed (ruler at every checkpoint: one digit per checkpoint = poses solved out of 9, in checkpoint order; *steps* = environment steps of training; *help* = share of training steps under operator control; checkpoint steps are learner steps, and the asynchronous learner of the original platform made about 0.45 updates per environment step)
+
+| run | tier | seed | ruler | last ckpt | ruler per checkpoint (first–last ckpt step) | how it ended | steps to convergence | steps | help | takeovers | first success without help | what happened |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `quality_exp00_s0` | expert | 0 | 89 % | 100 % | `000000000028879` (5 000–18 664) | budget reached, not converged | not converged (> 30 000) | 29 813 | 64 % | 603 | 23 006 | 603 takeovers logged; 134 dropped; by safety_veto 134 |
+| `quality_int00_s0` | intermediate | 0 | 56 % | 33 % | `000000100451933` (5 000–18 600) | budget reached, not converged | not converged (> 30 000) | 29 931 | 57 % | 372 | 22 789 | falls back after learning (2 checkpoints at least 4 poses below the best so far); 372 takeovers logged; 108 dropped; by safety_veto 108 |
+| `quality_nov00_s0` | novice | 0 | 70 % | 78 % | `100000006540397` (5 000–18 600) | budget reached, not converged | not converged (> 30 000) | 29 842 | 53 % | 240 | 15 328 | falls back after learning (1 checkpoint at least 4 poses below the best so far); 240 takeovers logged; 54 dropped; by safety_veto 54 |
+
+<!-- RUNS:C4 END -->
+
+<!-- RUNS:C5 START -->
+### Every run: Behavioural score diagnostic (one run per tier)
+
+*3 runs, 3 with a ruler result; first machine, original platform. Generated from the raw run folders by `results/analysis/scripts/run_tables.py`; do not edit by hand.*
+
+**Learning curves** (how to read them: [learning_curves.md](thesis/learning_curves.md))
+
+![Behavioural score diagnostic (one run per tier)](thesis/figures/curves/C5.png)
+
+*Behavioural score diagnostic (one run per tier) (first machine, original platform; one run per line, so without a band). Mean over the runs. Stopped runs keep their last value; a line turns pale once half of its runs have stopped. The ruler is drawn over learner updates, because the asynchronous learner's checkpoints cannot be placed on environment steps.*
+**Budget and measurement** (read from the runs' own files; definitions and history in `docs/thesis/training_budget_and_measurement.md`): cap 30 000 environment steps; the run stops when ≥ 0.9 of the last 20 training episodes succeed without help, confirmed by a 5-pose mini-evaluation ≥ 0.6; asynchronous learner, about 0.64 learner updates per environment step (checkpoint steps are learner steps, not environment steps); quality start with 5 000 warm-start updates on the demonstrations (subtracted from learner steps to get environment steps) — set in `examples/campaigns/quality_behavioral_diag.yaml`, not recorded in this era's run command. Checkpoints are saved every 1 000 learner steps and all of them (no limit in the run command; the trainer keeps up to 100) are kept. The ruler scores the newest kept checkpoints (warm-start checkpoints not excluded): 15 per run, with 9 trials each (9 start poses (lateral offsets -16 to +16 mm in 4 mm steps, yaw 0) on the cuboid, 1 attempt each, deterministic policy; grid `d0721170`). *Evaluation success* = the best mean over 3 consecutive scored checkpoints (27 trials); *last checkpoint* = the last scored one. With the asynchronous learner, checkpoint steps cannot be mapped exactly to environment steps; no success-at-a-budget curve is reported for this campaign.
+
+**Arms** (ruler = best window of three checkpoints; seed spread = median over operators of max − min ruler success across that operator's seeds)
+
+| arm | runs | ruler mean | ruler min–max | last checkpoint mean | seed spread | help | first success without help (median) |
+|---|---|---|---|---|---|---|---|
+| quality (`quality`) | 3 | 81 % | 59 %–93 % | 93 % | – | 52 % | 17 019 |
+
+**Steps to convergence** (definition and comparability in `docs/thesis/steps_to_convergence.md`)
+
+The environment step at which a run first met its campaign's stop rule: at least 90 % of the last 20 training episodes solved without help, confirmed by a mini-evaluation of at least 60 %. A run that reached its cap without meeting it did *not converge*: it counts as later than every run that did, and with its cap in means and medians (so these are lower bounds, marked `>` or `≥`). Left out: none.
+
+| arm | valid runs | converged | median | fastest–slowest converged | mean | median by tier (converged / valid) |
+|---|---|---|---|---|---|---|
+| quality (`quality`) | 3 | 1 | > 30 000 | 27 456–27 456 | ≥ 29 152 | expert > 30 000 (0/1), intermediate 27 456 (1/1), novice > 30 000 (0/1) |
+
+**Individual runs (cells)**, one row per operator and seed (ruler at every checkpoint: one digit per checkpoint = poses solved out of 9, in checkpoint order; *steps* = environment steps of training; *help* = share of training steps under operator control; checkpoint steps are learner steps, and the asynchronous learner of the original platform made about 0.45 updates per environment step)
+
+| run | tier | seed | ruler | last ckpt | ruler per checkpoint (first–last ckpt step) | how it ended | steps to convergence | steps | help | takeovers | first success without help | what happened |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `quality_exp00_s0` | expert | 0 | 93 % | 100 % | `000000014979599` (5 000–18 725) | budget reached, not converged | not converged (> 30 000) | 29 997 | 60 % | 580 | 9 343 | falls back after learning (1 checkpoint at least 4 poses below the best so far); 580 takeovers logged; 134 dropped; by safety_veto 134 |
+| `quality_int00_s0` | intermediate | 0 | 93 % | 100 % | `000000010496799` (4 000–17 530) | converged at 27 456 (mini-eval) | 27 456 | 27 457 | 51 % | 312 | 17 019 | 312 takeovers logged; 71 dropped; by safety_veto 71 |
+| `quality_nov00_s0` | novice | 0 | 59 % | 78 % | `000000000001547` (5 000–18 584) | budget reached, not converged | not converged (> 30 000) | 29 876 | 46 % | 214 | 25 038 | 214 takeovers logged; 41 dropped; by safety_veto 41 |
+
+<!-- RUNS:C5 END -->

@@ -1,5 +1,8 @@
 # Getting started — no background needed
 
+<!-- status-2026-11-27 -->
+> **The studies of the thesis (27 Nov 2026)** are run as whole suites from their specifications (`comprehensive_study.md`, `final_study.md`, `extension_study.md`, `extension_phase3.md`) with `examples/synthetic_suite.py`; `thesis/README.md` lists them with their results. This guide still explains the parts and how to run one training by hand.
+
 This guide assumes **no prior knowledge** of robotics, reinforcement learning,
 or this codebase. By the end you'll understand what the project does and be able
 to run it yourself. For the science and the maths, read

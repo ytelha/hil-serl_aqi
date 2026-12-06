@@ -1,5 +1,25 @@
 # RQ1 Oracle Setup & Session Q&A Log — Geometric vs Policy Oracle
 
+<!-- RUNS-SUMMARY START -->
+> **Run-by-run check** (every run of these campaigns is listed at the end, under [Every run (per-run records)](#every-run-per-run-records); generated from the raw runs by `results/analysis/scripts/run_tables.py`):
+>
+> - **Teacher dependency, policy-oracle operators (HIL-SERL):** 9 runs, all with a result. Ruler by tier: expert 100 %, intermediate 86 %, novice 6 %. *Steps to convergence* (`docs/thesis/steps_to_convergence.md`): 6 of 9 valid runs converged; median by tier: expert 33 900, intermediate 36 847, novice > 50 000. *Budget and measurement:* cap 50 000 env steps, stops when ≥ 0.9 of the last 20 training episodes succeed without help, confirmed by a 5-pose mini-evaluation ≥ 0.6, asynchronous learner; ruler 9 trials × 17 checkpoints, evaluation success = best window of 3 (see `docs/thesis/training_budget_and_measurement.md`).
+> - **Teacher dependency, geometric operators, 3 seeds (HIL-SERL):** 9 runs, all with a result. Ruler by tier: expert 100 %, intermediate 81 %, novice 59 %. *Steps to convergence* (`docs/thesis/steps_to_convergence.md`): 9 of 9 valid runs converged; median by tier: expert 25 174, intermediate 21 886, novice 24 318. *Budget and measurement:* cap 50 000 env steps, stops when ≥ 0.9 of the last 20 training episodes succeed without help, confirmed by a 5-pose mini-evaluation ≥ 0.6, asynchronous learner; ruler 9 trials × 11 checkpoints, evaluation success = best window of 3 (see `docs/thesis/training_budget_and_measurement.md`).
+
+**Learning curves** (how to read them: [learning_curves.md](learning_curves.md))
+
+![HIL-SERL by operator skill (policy-oracle operators)](figures/curves/A4.png)
+
+*HIL-SERL by operator skill (policy-oracle operators) (first machine, original platform; 3 runs per line). Mean over the runs ± 1 standard deviation. Stopped runs keep their last value; a line turns pale once half of its runs have stopped. The ruler is drawn over learner updates, because the asynchronous learner's checkpoints cannot be placed on environment steps.*
+
+![HIL-SERL by operator skill (geometric operators, 3 seeds)](figures/curves/A1.png)
+
+*HIL-SERL by operator skill (geometric operators, 3 seeds) (first machine, original platform; 3 runs per line). Mean over the runs ± 1 standard deviation. Stopped runs keep their last value; a line turns pale once half of its runs have stopped. No training curves: this early campaign has no episode records. The ruler is drawn over learner updates, because the asynchronous learner's checkpoints cannot be placed on environment steps.*
+<!-- RUNS-SUMMARY END -->
+
+<!-- status-2026-11-27 -->
+> **September 2026 log, kept as written.** Old numbering: this is thesis RQ1 (operator dependency).
+
 **Period covered:** 2026-09-08 → 2026-09-10
 **Task:** MuJoCo `sim_peg_insertion`, **cuboid** peg (5 mm clearance), two wrist cameras + proprioception.
 **Algorithm under test:** plain HIL-SERL (`hilserl` — 2-critic RLPD, no AQI components).
@@ -246,3 +266,89 @@ Delivered self-contained monitor scripts per run (`runs/<campaign>/monitor.sh`) 
 3. **Hybrid ablation (optional):** geometric demos + policy interventions (and vice versa) to attribute the operator-dependence to the demo vs intervention channel.
 4. **Keep:** the `--peg_shape` fix, `best_window` selection, certified checkpoints, env-step budget, `wandb: off`, ≥ 3 seeds, no demo-pretraining, and **always validate the oracle checkpoint on the correct ruler**.
 5. **Thesis framing:** present the eval-shape bug as the methodological lesson; report the geometric result (ICC 0.60) as the clean minimal RQ1 demonstration and the policy-oracle result (ICC 0.99) as the stronger, human-realistic one; use `rq1_3seed_pretrain` (ICC 0.00) as the demo-pretraining-flattens control.
+
+---
+
+## Every run (per-run records)
+
+Generated from the raw run folders in `results/` by `results/analysis/scripts/run_tables.py` (2026-12-02); do not edit by hand, re-run the script. For each campaign: the arms, a noise check (are the differences larger than the run-to-run noise?), every pair, and a table of the individual runs (cells) with what happened in each.
+
+<!-- RUNS:A4 START -->
+### Every run: Teacher dependency, policy-oracle operators (HIL-SERL)
+
+*9 runs, 9 with a ruler result; first machine, original platform. Generated from the raw run folders by `results/analysis/scripts/run_tables.py`; do not edit by hand.*
+
+**Learning curves:** at the top of this document.
+
+**Budget and measurement** (read from the runs' own files; definitions and history in `docs/thesis/training_budget_and_measurement.md`): cap 50 000 environment steps; the run stops when ≥ 0.9 of the last 20 training episodes succeed without help, confirmed by a 5-pose mini-evaluation ≥ 0.6; asynchronous learner, about 0.45 learner updates per environment step (checkpoint steps are learner steps, not environment steps); no warm start. Checkpoints are saved every 1 000 learner steps and all of them (no limit in the run command; the trainer keeps up to 100) are kept. The ruler scores the newest kept checkpoints: 17 (range 13–23) per run, with 9 trials each (9 start poses (lateral offsets -16 to +16 mm in 4 mm steps, yaw 0) on the cuboid, 1 attempt each, deterministic policy; grid `d0721170`). *Evaluation success* = the best mean over 3 consecutive scored checkpoints (27 trials); *last checkpoint* = the last scored one. With the asynchronous learner, checkpoint steps cannot be mapped exactly to environment steps; no success-at-a-budget curve is reported for this campaign.
+
+**Arms** (ruler = best window of three checkpoints; seed spread = median over operators of max − min ruler success across that operator's seeds)
+
+| arm | runs | ruler mean | ruler min–max | last checkpoint mean | seed spread | help | first success without help (median) |
+|---|---|---|---|---|---|---|---|
+| HIL-SERL (`hilserl`) | 9 | 64 % | 0 %–100 % | 65 % | 4 % | 58 % | 16 541 |
+
+**Steps to convergence** (definition and comparability in `docs/thesis/steps_to_convergence.md`)
+
+The environment step at which a run first met its campaign's stop rule: at least 90 % of the last 20 training episodes solved without help, confirmed by a mini-evaluation of at least 60 %. A run that reached its cap without meeting it did *not converge*: it counts as later than every run that did, and with its cap in means and medians (so these are lower bounds, marked `>` or `≥`). Left out: none.
+
+| arm | valid runs | converged | median | fastest–slowest converged | mean | median by tier (converged / valid) |
+|---|---|---|---|---|---|---|
+| HIL-SERL (`hilserl`) | 9 | 6 | 36 847 | 28 314–47 616 | ≥ 40 377 | expert 33 900 (3/3), intermediate 36 847 (3/3), novice > 50 000 (0/3) |
+
+**Individual runs (cells)**, one row per operator and seed (ruler at every checkpoint: one digit per checkpoint = poses solved out of 9, in checkpoint order; *steps* = environment steps of training; *help* = share of training steps under operator control; checkpoint steps are learner steps, and the asynchronous learner of the original platform made about 0.45 updates per environment step)
+
+| run | tier | seed | ruler | last ckpt | ruler per checkpoint (first–last ckpt step) | how it ended | steps to convergence | steps | help | takeovers | first success without help | what happened |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `hilserl_exp00_s0` | expert | 0 | 100 % | 100 % | `0000011039999` (1 000–12 643) | converged at 28 314 (mini-eval) | 28 314 | 28 315 | 61 % | 534 | 16 767 |  |
+| `hilserl_exp00_s1` | expert | 1 | 100 % | 100 % | `0000001023489999` (1 000–15 650) | converged at 34 987 (mini-eval) | 34 987 | 34 988 | 67 % | 689 | 19 011 |  |
+| `hilserl_exp00_s2` | expert | 2 | 100 % | 100 % | `0010005360749999` (1 000–15 171) | converged at 33 900 (mini-eval) | 33 900 | 33 901 | 64 % | 687 | 16 315 | falls back after learning (1 checkpoint at least 4 poses below the best so far) |
+| `hilserl_int00_s0` | intermediate | 0 | 85 % | 89 % | `0000000000000000027698` (1 000–21 424) | converged at 47 616 (mini-eval) | 47 616 | 47 617 | 56 % | 585 | 39 693 |  |
+| `hilserl_int00_s1` | intermediate | 1 | 89 % | 100 % | `000000010005699` (1 000–14 317) | converged at 31 726 (mini-eval) | 31 726 | 31 727 | 53 % | 361 | 27 183 |  |
+| `hilserl_int00_s2` | intermediate | 2 | 85 % | 100 % | `00000300011009779` (1 000–16 498) | converged at 36 847 (mini-eval) | 36 847 | 36 848 | 61 % | 458 | 14 207 |  |
+| `hilserl_nov00_s0` | novice | 0 | 0 % | 0 % | `00000000000000000000000` (1 000–22 370) | budget reached, not converged | not converged (> 50 000) | 49 714 | 52 % | 393 | – | never solved a ruler pose; no success without help in training |
+| `hilserl_nov00_s1` | novice | 1 | 4 % | 0 % | `00000000100100000000000` (1 000–22 360) | budget reached, not converged | not converged (> 50 000) | 49 948 | 58 % | 417 | 1 542 |  |
+| `hilserl_nov00_s2` | novice | 2 | 15 % | 0 % | `00000300000000000000400` (1 000–22 382) | budget reached, not converged | not converged (> 50 000) | 49 889 | 54 % | 399 | 14 970 |  |
+
+<!-- RUNS:A4 END -->
+
+<!-- RUNS:A1 START -->
+### Every run: Teacher dependency, geometric operators, 3 seeds (HIL-SERL)
+
+*9 runs, 9 with a ruler result; first machine, original platform. Generated from the raw run folders by `results/analysis/scripts/run_tables.py`; do not edit by hand.*
+
+*Note:* ruler re-scored on the cuboid after the evaluation fix (the old cylinder scores are in cell.json.CYLBUG).
+
+**Learning curves:** at the top of this document.
+
+**Budget and measurement** (read from the runs' own files; definitions and history in `docs/thesis/training_budget_and_measurement.md`): cap 50 000 environment steps; the run stops when ≥ 0.9 of the last 20 training episodes succeed without help, confirmed by a 5-pose mini-evaluation ≥ 0.6; asynchronous learner, about 0.44 learner updates per environment step (checkpoint steps are learner steps, not environment steps); no warm start. Checkpoints are saved every 1 000 learner steps and all of them (no limit in the run command; the trainer keeps up to 100) are kept. The ruler scores the newest kept checkpoints: 11 (range 8–12) per run, with 9 trials each (9 start poses (lateral offsets -16 to +16 mm in 4 mm steps, yaw 0) on the cuboid, 1 attempt each, deterministic policy; grid `d0721170`). *Evaluation success* = the best mean over 3 consecutive scored checkpoints (27 trials); *last checkpoint* = the last scored one. With the asynchronous learner, checkpoint steps cannot be mapped exactly to environment steps; no success-at-a-budget curve is reported for this campaign. The ruler was re-run on the cuboid after the evaluation fix (old scores in `cell.json.CYLBUG`).
+
+**Arms** (ruler = best window of three checkpoints; seed spread = median over operators of max − min ruler success across that operator's seeds)
+
+| arm | runs | ruler mean | ruler min–max | last checkpoint mean | seed spread | help | first success without help (median) |
+|---|---|---|---|---|---|---|---|
+| HIL-SERL (`hilserl`) | 9 | 80 % | 33 %–100 % | 98 % | 22 % | – | – |
+
+**Steps to convergence** (definition and comparability in `docs/thesis/steps_to_convergence.md`)
+
+The environment step at which a run first met its campaign's stop rule: at least 90 % of the last 20 training episodes solved without help, confirmed by a mini-evaluation of at least 60 %. A run that reached its cap without meeting it did *not converge*: it counts as later than every run that did, and with its cap in means and medians (so these are lower bounds, marked `>` or `≥`). Left out: none.
+
+| arm | valid runs | converged | median | fastest–slowest converged | mean | median by tier (converged / valid) |
+|---|---|---|---|---|---|---|
+| HIL-SERL (`hilserl`) | 9 | 9 | 24 318 | 18 267–25 663 | 23 400 | expert 25 174 (3/3), intermediate 21 886 (3/3), novice 24 318 (3/3) |
+
+**Individual runs (cells)**, one row per operator and seed (ruler at every checkpoint: one digit per checkpoint = poses solved out of 9, in checkpoint order; *steps* = environment steps of training; *help* = share of training steps under operator control; checkpoint steps are learner steps, and the asynchronous learner of the original platform made about 0.45 updates per environment step)
+
+| run | tier | seed | ruler | last ckpt | ruler per checkpoint (first–last ckpt step) | how it ended | steps to convergence | steps | help | takeovers | first success without help | what happened |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `hilserl_exp00_s0` | expert | 0 | 100 % | 78 % | `0000069997` (1 000–9 699) | converged at 22 026 (mini-eval) | 22 026 | 22 026 | – | – | – |  |
+| `hilserl_exp00_s1` | expert | 1 | 100 % | 100 % | `000000490999` (1 000–11 408) | converged at 25 663 (mini-eval) | 25 663 | 25 663 | – | – | – | falls back after learning (1 checkpoint at least 4 poses below the best so far) |
+| `hilserl_exp00_s2` | expert | 2 | 100 % | 100 % | `002000019999` (1 000–11 306) | converged at 25 174 (mini-eval) | 25 174 | 25 174 | – | – | – |  |
+| `hilserl_int00_s0` | intermediate | 0 | 89 % | 100 % | `0000000969` (1 000–9 653) | converged at 21 886 (mini-eval) | 21 886 | 21 886 | – | – | – |  |
+| `hilserl_int00_s1` | intermediate | 1 | 67 % | 100 % | `00000099` (1 000–7 971) | converged at 18 267 (mini-eval) | 18 267 | 18 267 | – | – | – | best window and last checkpoint differ by 33 pp |
+| `hilserl_int00_s2` | intermediate | 2 | 89 % | 100 % | `00028417789` (1 000–10 834) | converged at 24 579 (mini-eval) | 24 579 | 24 579 | – | – | – | falls back after learning (2 checkpoints at least 4 poses below the best so far) |
+| `hilserl_nov00_s0` | novice | 0 | 74 % | 100 % | `000000001299` (1 000–11 258) | converged at 25 351 (mini-eval) | 25 351 | 25 351 | – | – | – |  |
+| `hilserl_nov00_s1` | novice | 1 | 33 % | 100 % | `00000000009` (1 000–10 796) | converged at 24 318 (mini-eval) | 24 318 | 24 318 | – | – | – | best window and last checkpoint differ by 67 pp |
+| `hilserl_nov00_s2` | novice | 2 | 70 % | 100 % | `00000000379` (1 000–10 226) | converged at 23 338 (mini-eval) | 23 338 | 23 338 | – | – | – |  |
+
+<!-- RUNS:A1 END -->

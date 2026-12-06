@@ -1,5 +1,8 @@
 # Thesis experiment plan — answering RQ1–RQ3 with this repo
 
+<!-- status-2026-11-27 -->
+> **September 2026 plan, kept as written. Old question numbering** (here RQ1 dependency, RQ2 quality usage, RQ3 trigger; the thesis now has RQ1 dependency, RQ2 ensemble, RQ3 asking, RQ4 grading, RQ5 both). The current plan is `extension_study_plan.md`; studies are run from their specs (`../final_study.md`, `../extension_study.md`, `../extension_phase3.md`) with `examples/synthetic_suite.py`.
+
 Maps every research question to the concrete elements in this repository — human
 operators, synthetic operators, tasks, and the AQI mode-ladder + ablations — with
 the exact endpoints and decision rules. The **operational runbook** (exact

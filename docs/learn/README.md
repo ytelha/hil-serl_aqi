@@ -6,8 +6,26 @@ the line of code; change it confidently; and defend it in front of
 examiners. Along the way you learn the libraries, programming ideas and
 Python features you'll keep using after the thesis.
 
-> **Updated 2026-11-10.** Parts 01–05 date from 29 September, with update notes added since. Two parts bring the
-> course up to date:
+> **New 2026-12-01:** phase 3 is analysed: [07 § 2.6](07_whats_new_since_september.md) and
+> [`thesis/phase3_results.md`](../thesis/phase3_results.md). It also corrects two statements in part 08: the fixed
+> update ratio is 1.00–1.06, not exactly 1, and the ruler's deterministic policy can hide a collapse in training.
+> Also new: steps to convergence (07 § 2.5b) and learning curves (07 § 2.5c) for every study. The thesis now includes
+> phase 3, which it calls the hex study.
+>
+> **New 2026-11-28: [08 — One training step, end to end](08_one_training_step.md).** How the actor and the learner
+> work, step by step: environment step, learner step and gradient step; asynchronous vs fixed update ratio; where
+> the data is stored; how discard, re-weight and imitation change the data; where the hardware matters and why the
+> first and second machine disagreed in October. With diagrams, four figures and an interactive explorer
+> ([`training_step_explorer.html`](training_step_explorer.html); also published privately on claude.ai).
+>
+> **Updated 2026-11-27.** Part 07 now covers everything up to today: the final study, the careful-operator control
+> and extension phases 0–2 (07 § 4: imitation of the corrections is the lever; under imitation the behavioural score
+> recovers most of the cost of careless corrections), and phase 3, the main study on the hex peg, which is running
+> (07 § 2.6). The summary with every run listed is `presentation_bundle/output/results_since_10_november.md`.
+> If the defence or a presentation is close, read 07 § 4 and § 2.6 first, then part 06.
+>
+> **Earlier update, 2026-11-10.** Parts 01–05 date from 29 September, with update notes added since. Two parts bring
+> the course up to date:
 > - **[06 — The six quality scores, in depth](06_quality_scores.md):** what each score measures, its formula, a worked
 >   example, the results of both tests with the careless operator (§6b: the behavioural score is valid at 0.76), and
 >   the questions to expect.

@@ -1,5 +1,8 @@
 # The final study: instructions for the agent on the second training machine
 
+<!-- status-2026-11-27 -->
+> **Used for the final study (15–19 Nov 2026); kept as written.** Phase 3 is started from a fresh clone with `bash tools/run_phase3_unattended.sh` and `bash tools/phase3_watchdog.sh` ([extension_phase3.md](extension_phase3.md)).
+
 This is for the Claude working on the second training machine (Linux, RTX 5090), which gets this repo by cloning it
 from GitHub.
 

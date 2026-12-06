@@ -1,5 +1,8 @@
 # Your questions, and where they are answered
 
+<!-- status-2026-11-27 -->
+> **Questions of 4–5 Nov 2026; the answers reflect that date.** Since then: the summary of everything since 10 Nov is `presentation_bundle/output/results_since_10_november.md` (local); the results documents are `docs/thesis/final_study_results.md`, `docs/thesis/careful_control_results.md` and `docs/thesis/extension_0_2_results.md`; phase 3 is specified in `docs/extension_phase3.md`.
+
 Every question asked while preparing the mid-term presentation (4–5 November 2026), with a one-line answer and the file
 and section that explain it in full. All files are in `docs/thesis/` unless a path is given.
 
