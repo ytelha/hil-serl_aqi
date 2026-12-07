@@ -3,14 +3,14 @@
 <!-- RUNS-SUMMARY START -->
 > **Run-by-run check** (every run of these campaigns is listed at the end, under [Every run (per-run records)](#every-run-per-run-records); generated from the raw runs by `results/analysis/scripts/run_tables.py`):
 >
-> - **Teacher dependency, policy-oracle operators (HIL-SERL):** 9 runs, all with a result. Ruler by tier: expert 100 %, intermediate 86 %, novice 6 %. *Steps to convergence* (`docs/thesis/steps_to_convergence.md`): 6 of 9 valid runs converged; median by tier: expert 33 900, intermediate 36 847, novice > 50 000. *Budget and measurement:* cap 50 000 env steps, stops when ≥ 0.9 of the last 20 training episodes succeed without help, confirmed by a 5-pose mini-evaluation ≥ 0.6, asynchronous learner; ruler 9 trials × 17 checkpoints, evaluation success = best window of 3 (see `docs/thesis/training_budget_and_measurement.md`).
+> - **Teacher dependency, policy-oracle demonstrations (HIL-SERL):** 9 runs, all with a result. Ruler by tier: expert 100 %, intermediate 86 %, novice 6 %. *Steps to convergence* (`docs/thesis/steps_to_convergence.md`): 6 of 9 valid runs converged; median by tier: expert 33 900, intermediate 36 847, novice > 50 000. *Budget and measurement:* cap 50 000 env steps, stops when ≥ 0.9 of the last 20 training episodes succeed without help, confirmed by a 5-pose mini-evaluation ≥ 0.6, asynchronous learner; ruler 9 trials × 17 checkpoints, evaluation success = best window of 3 (see `docs/thesis/training_budget_and_measurement.md`).
 > - **Teacher dependency, geometric operators, 3 seeds (HIL-SERL):** 9 runs, all with a result. Ruler by tier: expert 100 %, intermediate 81 %, novice 59 %. *Steps to convergence* (`docs/thesis/steps_to_convergence.md`): 9 of 9 valid runs converged; median by tier: expert 25 174, intermediate 21 886, novice 24 318. *Budget and measurement:* cap 50 000 env steps, stops when ≥ 0.9 of the last 20 training episodes succeed without help, confirmed by a 5-pose mini-evaluation ≥ 0.6, asynchronous learner; ruler 9 trials × 11 checkpoints, evaluation success = best window of 3 (see `docs/thesis/training_budget_and_measurement.md`).
 
 **Learning curves** (how to read them: [learning_curves.md](learning_curves.md))
 
-![HIL-SERL by operator skill (policy-oracle operators)](figures/curves/A4.png)
+![HIL-SERL by operator skill (policy-oracle demonstrations)](figures/curves/A4.png)
 
-*HIL-SERL by operator skill (policy-oracle operators) (first machine, original platform; 3 runs per line). Mean over the runs ± 1 standard deviation. Stopped runs keep their last value; a line turns pale once half of its runs have stopped. The ruler is drawn over learner updates, because the asynchronous learner's checkpoints cannot be placed on environment steps.*
+*HIL-SERL by operator skill (policy-oracle demonstrations) (first machine, original platform; 3 runs per line). Mean over the runs ± 1 standard deviation. Stopped runs keep their last value; a line turns pale once half of its runs have stopped. The ruler is drawn over learner updates, because the asynchronous learner's checkpoints cannot be placed on environment steps.*
 
 ![HIL-SERL by operator skill (geometric operators, 3 seeds)](figures/curves/A1.png)
 
@@ -19,6 +19,20 @@
 
 <!-- status-2026-11-27 -->
 > **September 2026 log, kept as written.** Old numbering: this is thesis RQ1 (operator dependency).
+
+<!-- correction-2026-12-07 -->
+> **Correction (7 Dec 2026): the policy oracle recorded only the demonstrations.** In `po_rq1_campaign`, the six
+> demonstrations per run came from the policy oracle (`collect_policy_synthetic_demos.py`). Every takeover during
+> training came from the **geometric** oracle. The actors did receive `--oracle_checkpoint`, but with
+> `--training_oracle auto` the simulator's geometric oracle takes precedence, and all 9 actor logs print "geometric
+> oracle" (already noted in September, `rq2_quality_replay_and_qa_log.md`, "Policy oracle"). The campaign also
+> differs from `rq1_3seed_nopretrain` in two more ways: the operators' individual jitter draws (`operators.csv`, for
+> example the novice's σ₀ 11.7 against 9.5) and the earliest step of the stop test (`--converge_min_steps` 500 against
+> 3 000). Statements below about "wrong-intent takeovers" or "only the oracle source differs" therefore do not describe
+> this campaign. Which of the three differences widened the dependency (ICC 0.99 against 0.60) was not tested. Thesis
+> § 6.1, the docs and all three decks (summary of findings, Siemens, mid-term) say "policy-oracle demonstrations"
+> and "three of five configurations" since 7 Dec. Both campaigns had a cap of 50 000 env steps (the mid-term deck
+> had said 20 k for the geometric one).
 
 **Period covered:** 2026-09-08 → 2026-09-10
 **Task:** MuJoCo `sim_peg_insertion`, **cuboid** peg (5 mm clearance), two wrist cameras + proprioception.
@@ -40,6 +54,9 @@
 | `po_rq1_campaign` | **policy oracle** | **0.992** | **0.004** | 1.00 / 0.86 / **0.06** | ✅✅ strongest |
 
 - **Both oracles work; the policy oracle gives the strongest, most human-realistic signal** (novice's wrong-intent takeovers wreck training → 6 % SR and never converges). Demo-pretraining independently destroys the signal (real effect, survives the fix).
+
+> **Correction (7 Dec 2026):** the takeovers in `po_rq1_campaign` came from the geometric oracle. Only the
+> demonstrations came from the policy oracle (see the note at the top).
 
 ---
 
@@ -121,12 +138,19 @@ The same tier scalar **s** degrades the oracle, but for a pixel policy the degra
 - **Interventions:** the actor loads the oracle via `--oracle_checkpoint <certified dir>`; the tier is applied on top.
 - **run_campaign support added this session:** `--demo_source policy`, `--policy_oracle_checkpoint`, `--policy_oracle_mode`, `--policy_oracle_step`, `--policy_mm_per_unit` (demos use the policy generator; the actor gets `--oracle_checkpoint`).
 
+> **Correction (7 Dec 2026):** the actor got `--oracle_checkpoint`, but `--training_oracle auto` lets the simulator's
+> geometric oracle win. The interventions of `po_rq1_campaign` were geometric (note at the top).
+
 ### 4.5 Result (corrected ruler, mirrors the geometric campaign exactly)
 `po_rq1_campaign` (cuboid, 3 tiers × 3 seeds, same 6 demos / convergence-stop / best_window / ±16 mm ruler as `rq1_3seed_nopretrain` — only the oracle source differs):
 
 - **ICC 0.992, p 0.004, gradient 100 % / 86.4 % / 6.2 %** (σ²_between 0.256, σ²_within **0.002**).
 - **Steps-to-convergence:** expert 3/3 @ ~32.4 k, intermediate 3/3 @ ~38.7 k, **novice 0/3 (never converged)** — the training-cost axis shows dependence too.
 - Smoke that preceded it: 1 expert cell → best_window **0.926**, converged at step 21902. Report: `runs/po_rq1_campaign/report/dependency.md`.
+
+> **Correction (7 Dec 2026):** not only the oracle source differs. The operators' jitter draws and
+> `--converge_min_steps` (500 here, 3 000 in `rq1_3seed_nopretrain`) differ too, and the takeovers were geometric in
+> both campaigns (note at the top).
 
 ---
 
@@ -143,6 +167,10 @@ The same tier scalar **s** degrades the oracle, but for a pixel policy the degra
 | operator realism | noisy ground-truth P-controller | pixel-consistent, wrong-intent takeovers |
 
 **Interpretation.** Both refute "no dependence." The policy oracle widens the gradient because a *novice* pixel operator giving temporally-correlated wrong-intent takeovers genuinely destroys the student, whereas a geometric novice (a noisy but ground-truth-correct P-controller) is more benign. For the thesis, the geometric result is the clean minimal demonstration; the policy-oracle result is the stronger, more human-analogous one.
+
+> **Correction (7 Dec 2026):** the row "operator realism" and this interpretation assume policy-oracle takeovers. The
+> takeovers were geometric in both campaigns. The campaigns differ in the demonstrations, the operators' jitter draws
+> and the start of the stop test, and which of them widened the gradient was not tested.
 
 ---
 
@@ -271,12 +299,12 @@ Delivered self-contained monitor scripts per run (`runs/<campaign>/monitor.sh`) 
 
 ## Every run (per-run records)
 
-Generated from the raw run folders in `results/` by `results/analysis/scripts/run_tables.py` (2026-12-02); do not edit by hand, re-run the script. For each campaign: the arms, a noise check (are the differences larger than the run-to-run noise?), every pair, and a table of the individual runs (cells) with what happened in each.
+Generated from the raw run folders in `results/` by `results/analysis/scripts/run_tables.py` (2026-12-07); do not edit by hand, re-run the script. For each campaign: the arms, a noise check (are the differences larger than the run-to-run noise?), every pair, and a table of the individual runs (cells) with what happened in each.
 
 <!-- RUNS:A4 START -->
-### Every run: Teacher dependency, policy-oracle operators (HIL-SERL)
+### Every run: Teacher dependency, policy-oracle demonstrations (HIL-SERL)
 
-*9 runs, 9 with a ruler result; first machine, original platform. Generated from the raw run folders by `results/analysis/scripts/run_tables.py`; do not edit by hand.*
+*9 runs, 9 with a ruler result; first machine, original platform; demonstrations from the policy oracle, every takeover from the geometric oracle. Generated from the raw run folders by `results/analysis/scripts/run_tables.py`; do not edit by hand.*
 
 **Learning curves:** at the top of this document.
 

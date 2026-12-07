@@ -12,7 +12,7 @@
 <!-- RUNS-SUMMARY END -->
 
 <!-- status-2026-11-27 -->
-> **State of 3 Nov 2026.** Since then: the summary of everything since 10 Nov is `presentation_bundle/output/results_since_10_november.md` (local); the results documents are `docs/thesis/final_study_results.md`, `docs/thesis/careful_control_results.md` and `docs/thesis/extension_0_2_results.md`; phase 3 is specified in `docs/extension_phase3.md`.
+> **State of 3 Nov 2026.** Since then: the summary of everything since 10 Nov is `presentation_bundle/output/results_since_10_november.md` (local); the results documents are `docs/thesis/final_study_results.md`, `docs/thesis/careful_control_results.md` and `docs/thesis/extension_0_2_results.md`; phase 3 is specified in `docs/extension_phase3.md`. **6 Dec 2026:** everything learned so far is on slides in `presentation_bundle/output/AQI-HIL-SERL_Summary_of_findings.pptx` (local, 73 slides; sources in `docs/thesis/data_inventory.md` § 5b).
 
 A guide for presenting what ran where and what came out, with the slide numbers of both decks
 (`presentation_bundle/output/AQI-HIL-SERL_Siemens_short.pptx`, 65 slides; `AQI-HIL-SERL_Midterm_Telha.pptx`,
@@ -84,7 +84,7 @@ decides to ask), 224 (the asking line adapts), 225 (runs on the second machine),
 | claim | number | where |
 |---|---|---|
 | teacher matters (geometric operators) | ICC 0.60, p 0.035; tiers 100 / 82 / 59 % | first machine |
-| teacher matters (human-like demonstrations) | ICC 0.99, p 0.004; novice 6 % | first machine |
+| teacher matters (policy-oracle demonstrations, geometric takeovers) | ICC 0.99, p 0.004; novice 6 % | first machine |
 | but not in every campaign | ICC 0.00–0.30 in four others | first machine |
 | first ensemble | −18.5 points, ICC 0.03 → 0.74 | first machine |
 | fixed ensemble | 82 vs 84 %, p 0.30, 16 of 18 converge | first machine |
@@ -162,7 +162,7 @@ decides to ask), 224 (the asking line adapts), 225 (runs on the second machine),
 
 ## Every run (per-run records)
 
-Generated from the raw run folders in `results/` by `results/analysis/scripts/run_tables.py` (2026-12-02); do not edit by hand, re-run the script. For each campaign: the arms, a noise check (are the differences larger than the run-to-run noise?), every pair, and a table of the individual runs (cells) with what happened in each.
+Generated from the raw run folders in `results/` by `results/analysis/scripts/run_tables.py` (2026-12-07); do not edit by hand, re-run the script. For each campaign: the arms, a noise check (are the differences larger than the run-to-run noise?), every pair, and a table of the individual runs (cells) with what happened in each.
 
 <!-- RUNS:D3 START -->
 ### Every run: Asking: rate sweep

@@ -264,7 +264,7 @@ dropped. 24 new cells, about 1.5 days on the first machine.
 
 ## Every run (per-run records)
 
-Generated from the raw run folders in `results/` by `results/analysis/scripts/run_tables.py` (2026-12-02); do not edit by hand, re-run the script. For each campaign: the arms, a noise check (are the differences larger than the run-to-run noise?), every pair, and a table of the individual runs (cells) with what happened in each.
+Generated from the raw run folders in `results/` by `results/analysis/scripts/run_tables.py` (2026-12-07); do not edit by hand, re-run the script. For each campaign: the arms, a noise check (are the differences larger than the run-to-run noise?), every pair, and a table of the individual runs (cells) with what happened in each.
 
 <!-- RUNS:C11 START -->
 ### Every run: Perfect quality score (oracle), with and without asking

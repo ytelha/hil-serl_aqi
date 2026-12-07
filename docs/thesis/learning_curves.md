@@ -70,13 +70,13 @@ python -I -X utf8 results/analysis/scripts/run_tables.py .      # puts the graph
 
 *`A3`: HIL-SERL with demonstration pre-training, by operator skill (first machine, original platform; 3 runs per line). Mean over the runs ± 1 standard deviation. Stopped runs keep their last value; a line turns pale once half of its runs have stopped. No training curves: this early campaign has no episode records. The ruler is drawn over learner updates, because the asynchronous learner's checkpoints cannot be placed on environment steps.*
 
-### Teacher dependency, policy-oracle operators (HIL-SERL)
+### Teacher dependency, policy-oracle demonstrations (HIL-SERL)
 
-*Campaign `A4`; first machine, original platform.*
+*Campaign `A4`; first machine, original platform; demonstrations from the policy oracle, every takeover from the geometric oracle.*
 
-![HIL-SERL by operator skill (policy-oracle operators)](figures/curves/A4.png)
+![HIL-SERL by operator skill (policy-oracle demonstrations)](figures/curves/A4.png)
 
-*`A4`: HIL-SERL by operator skill (policy-oracle operators) (first machine, original platform; 3 runs per line). Mean over the runs ± 1 standard deviation. Stopped runs keep their last value; a line turns pale once half of its runs have stopped. The ruler is drawn over learner updates, because the asynchronous learner's checkpoints cannot be placed on environment steps.*
+*`A4`: HIL-SERL by operator skill (policy-oracle demonstrations) (first machine, original platform; 3 runs per line). Mean over the runs ± 1 standard deviation. Stopped runs keep their last value; a line turns pale once half of its runs have stopped. The ruler is drawn over learner updates, because the asynchronous learner's checkpoints cannot be placed on environment steps.*
 
 ### Structural ablation: HIL-SERL, first ensemble, critics' score
 

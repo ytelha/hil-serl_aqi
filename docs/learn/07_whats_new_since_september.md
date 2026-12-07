@@ -308,6 +308,7 @@ the corrections.
 | the runs of 10 Nov (comprehensive study, ensemble-fix ablation) | [`thesis/latest_runs_both_machines.md`](../thesis/latest_runs_both_machines.md) |
 | **every dataset, where it is, which slide or claim it supports** | [`thesis/data_inventory.md`](../thesis/data_inventory.md); the data itself in `results/` at the repo root (git-ignored) |
 | the scripts behind the deck numbers | `results/analysis/scripts/` (outputs in `results/analysis/outputs/`) |
+| **everything learned so far, as slides (6 Dec)** | `presentation_bundle/output/AQI-HIL-SERL_Summary_of_findings.pptx` (73 slides; PDF and speaker notes next to it); generator `presentation_bundle/output/_summary/build_summary.py`; sources of every graph in [`thesis/data_inventory.md`](../thesis/data_inventory.md) § 5b |
 | the mid-term deck | the newest `presentation_bundle/output/*Siemens_short*.pptx`; generator `presentation_bundle/output/_siemens/build_sie.py` |
 | both machines in one file, to present | [`thesis/presentation_summary_both_machines.md`](../thesis/presentation_summary_both_machines.md) (written before the November runs) |
 | every question you were asked, with the answer's location | [`thesis/questions_index.md`](../thesis/questions_index.md) |
@@ -334,7 +335,7 @@ the corrections.
 
 ## Every run (per-run records)
 
-Generated from the raw run folders in `results/` by `results/analysis/scripts/run_tables.py` (2026-12-02); do not edit by hand, re-run the script. For each campaign: the arms, a noise check (are the differences larger than the run-to-run noise?), every pair, and a table of the individual runs (cells) with what happened in each.
+Generated from the raw run folders in `results/` by `results/analysis/scripts/run_tables.py` (2026-12-07); do not edit by hand, re-run the script. For each campaign: the arms, a noise check (are the differences larger than the run-to-run noise?), every pair, and a table of the individual runs (cells) with what happened in each.
 
 <!-- RUNS:D3 START -->
 ### Every run: Asking: rate sweep
