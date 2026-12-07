@@ -26,6 +26,12 @@ reasons and schedule in [extension_study_plan.md](extension_study_plan.md) § 5.
 **Open and urgent:** keep `runs/phase3/` on the second machine. Its checkpoints are needed for the test in
 [phase3_results.md](phase3_results.md) § 7.
 
+**Everything learned so far, as slides (6 Dec 2026):** `presentation_bundle/output/AQI-HIL-SERL_Summary_of_findings.pptx`
+(local, 73 slides in the WZL template, with a PDF and speaker notes next to it). Its sections:
+operator dependency, the critic ensemble, asking, grading, AQI with E2HiL and HiRIL, the evaluation's blind spot,
+and a table of each method in each setting. Each result slide shows the graph and every setting. Verdicts are given only to the thesis's own changes (ensemble, asking, grading, their configurations, and AQI). Everything else carries a neutral finding tag, for example operator dependency and the published baselines E2HiL and HiRIL.
+Where each graph's numbers come from: [data_inventory.md](data_inventory.md) § 5b.
+
 **Reading order:**
 1. **What ran since 10 Nov, in one file:** `presentation_bundle/output/results_since_10_november.md` (local; every
    run listed at the end).

@@ -25,6 +25,20 @@
 <!-- status-2026-11-27 -->
 > **September 2026 log, kept as written.** Old numbering: this is thesis RQ1 (operator dependency).
 
+<!-- correction-2026-12-07 -->
+> **Correction (7 Dec 2026): the policy oracle recorded only the demonstrations.** In `po_rq1_campaign`, the six
+> demonstrations per run came from the policy oracle (`collect_policy_synthetic_demos.py`). Every takeover during
+> training came from the **geometric** oracle. The actors did receive `--oracle_checkpoint`, but with
+> `--training_oracle auto` the simulator's geometric oracle takes precedence, and all 9 actor logs print "geometric
+> oracle" (already noted in September, `rq2_quality_replay_and_qa_log.md`, "Policy oracle"). The campaign also
+> differs from `rq1_3seed_nopretrain` in two more ways: the operators' individual jitter draws (`operators.csv`, for
+> example the novice's σ₀ 11.7 against 9.5) and the earliest step of the stop test (`--converge_min_steps` 500 against
+> 3 000). Statements below about "wrong-intent takeovers" by the policy oracle therefore do not describe
+> this campaign. Which of the three differences widened the dependency (ICC 0.99 against 0.60) was not tested. Thesis
+> § 6.1, the docs and all three decks (summary of findings, Siemens, mid-term) say "policy-oracle demonstrations"
+> and "three of five configurations" since 7 Dec. Both campaigns had a cap of 50 000 env steps (the mid-term deck
+> had said 20 k for the geometric one).
+
 **Period:** 2026-09-04 → 2026-09-08 (≈ 1 week)
 **Task:** MuJoCo simulated peg-in-hole insertion (`sim_peg_insertion`, **cuboid** peg, 5 mm clearance, two wrist cameras + proprioception).
 **Algorithm under test:** plain HIL-SERL (`hilserl` mode — 2-critic RLPD, no AQI components).
@@ -72,6 +86,10 @@ The eval fix lifts the **no-pretrain** runs from ICC ≈ 0 to a real monotone si
 **Net:** the RQ1 signal is real and recoverable (no-pretrain, ≥ 3 seeds, correct ruler) with **both** the geometric oracle (ICC 0.60) and, more strongly, the **policy oracle** (ICC 0.99); demo-pretraining independently destroys it; the 5-seed shortfall is statistical (1 op/tier), not the anchors.
 
 > **Update on the Phase-8 pivot.** The pivot to the policy oracle was **not required** to obtain *a* signal (the geometric oracle works once the eval is fixed). But it was **not wasted**: with a *validated* oracle checkpoint (an expert cuboid policy scoring 1.0 on the correct ruler) and the fixed eval, the policy oracle produces the **strongest, most human-realistic** operator-dependence result — the novice's temporally-correlated *wrong-intent* takeovers wreck training (6 % SR, never converges), a far more realistic "bad human operator" than the geometric novice (a noisy P-controller, still 59 %). The earlier policy-oracle failure (a student at 0.07) was traced to a **weak, non-validated oracle checkpoint**, not the method. See `docs/thesis/rq1_oracle_setup_and_qa_log.md` for the full geometric-vs-policy oracle setup and the session Q&A.
+
+> **Correction (7 Dec 2026):** the "wrong-intent takeovers" above did not happen. In `po_rq1_campaign`, only the
+> demonstrations came from the policy oracle; every takeover came from the geometric oracle. The operators' jitter
+> draws and the stop-test start also differed from the geometric campaign (note at the top).
 
 **Lesson (the real one).** Before concluding "the algorithm/operator model cannot produce a signal," *verify the measurement instrument evaluates the same task it trained on.* A frozen, hash-locked ruler gave a false sense of rigor while silently scoring the wrong geometry.
 
@@ -317,7 +335,7 @@ The pivotal insight came last: **the same algorithm and task are stable when a h
 
 ## Every run (per-run records)
 
-Generated from the raw run folders in `results/` by `results/analysis/scripts/run_tables.py` (2026-12-02); do not edit by hand, re-run the script. For each campaign: the arms, a noise check (are the differences larger than the run-to-run noise?), every pair, and a table of the individual runs (cells) with what happened in each.
+Generated from the raw run folders in `results/` by `results/analysis/scripts/run_tables.py` (2026-12-07); do not edit by hand, re-run the script. For each campaign: the arms, a noise check (are the differences larger than the run-to-run noise?), every pair, and a table of the individual runs (cells) with what happened in each.
 
 <!-- RUNS:A1 START -->
 ### Every run: Teacher dependency, geometric operators, 3 seeds (HIL-SERL)

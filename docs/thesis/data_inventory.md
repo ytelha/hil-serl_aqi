@@ -48,7 +48,7 @@ listed in `rq2_quality_replay_and_qa_log.md`.
 | **Raw runs of every valid campaign** (A1–A4, B1, B2, C4, C5, D1–D3, C11, demonstration probe, novice test, ladder) | `results/first_machine/campaigns/<campaign>/` | `campaign.json`, `checkpoints/` (episodes), `eval_runs/` (ruler), `aqi_logs/` (takeovers), `logs/`, `report/` | everything below; the bundled reports are byte-identical to these runs' `report/` |
 | **Novice test (36 runs, 4–5 Nov)** | `…/campaigns/quality_novice_ablation/` | report `report/novice_ablation.md` | the imitation loss collapses the novice, not the score: `docs/thesis/first_machine_novice_test_and_ladder.md` |
 | **Ladder (27 runs, 5–6 Nov) and stage 0** | `…/campaigns/synthetic_suite/` | `report.md`, `report_cells.csv`, `stage0/` | rotation control and one update per step remove the slow start: same doc |
-| Teacher dependency, geometric and policy oracle | `results/first_machine/campaign_reports/rq1_geometric/`, `rq1_policy_oracle/` | dependency reports, plots | teacher dependency (ICC 0.60 / 0.99); deck page 19 |
+| Teacher dependency, geometric and policy-oracle demonstrations (takeovers geometric in both) | `results/first_machine/campaign_reports/rq1_geometric/`, `rq1_policy_oracle/` | dependency reports, plots | teacher dependency (ICC 0.60 / 0.99); deck page 19 |
 | Structural ablation: HIL-SERL, first ensemble, critics' score in training | `…/rq3_structural/` | reports, quality audit | deck pages 20, 24 |
 | Ensemble convergence: fixed ensemble vs HIL-SERL | `…/rq4_convergence/` | reports | deck pages 20–21 |
 | Quality diagnostics | `…/quality_on_rq4_diag/`, `…/quality_behavioral/` | reports, audits | thesis quality chapter (early audits) |
@@ -222,12 +222,96 @@ Scripts and their saved outputs are in `results/analysis/scripts/` and `results/
 python examples/inconsistent_operator_audit.py --log_root <folder with the 24 exp*/int* runs of two_arm_confirm_new/aqi_logs> --out <dir>
 ```
 
+## 5b. The summary-of-findings deck (6 Dec 2026)
+
+The deck covers everything learned from September to 6 Dec in 73 slides in the WZL template:
+- operator dependency;
+- the critic ensemble;
+- asking for help;
+- grading corrections;
+- AQI with E2HiL and HiRIL;
+- what the evaluation does not show;
+- a table of each method in each setting.
+
+Every result slide carries the graph, a setting card and a result card. Verdicts (better, no change, worse, mixed or open) are given only to the thesis's own changes and their configurations: the critic ensemble (warm start, K, M, update ratio), asking for help (gate, rate) and grading (scores, filters, imitation), and AQI as their combination. Everything else carries a neutral grey finding tag instead, such as DEPENDENT, INVERTED, NO EFFECT or BLIND SPOT: operator dependency, the validity of a score, the cost of a careless operator, the platforms, the published baselines E2HiL and HiRIL, and the evaluation (rule of 7 Dec 2026). In the table of each method in each setting, these cells are dark grey. Background slides carry a context tag. Original-platform slides have a grey setting header and are never pooled with the revised platform. Phase 4 is not in the deck: it had not run on 6 Dec.
+
+| what | where |
+|---|---|
+| deck | `presentation_bundle/output/AQI-HIL-SERL_Summary_of_findings.pptx` (local, never pushed) |
+| PDF copy | `presentation_bundle/output/AQI-HIL-SERL_Summary_of_findings.pdf` |
+| speaker notes | `presentation_bundle/output/AQI-HIL-SERL_Summary_of_findings_speaker_notes.md`. For each slide: what is compared, the settings, how to read it, the result, the limits |
+| generator | `presentation_bundle/output/_summary/`: `make_figs.py`, `deck.py`, `part1.py`–`part3.py`, `build_summary.py` (see below) |
+
+The generator files:
+- `make_figs.py` writes the graphs to `gen/*.png`. It also writes `gen/runs.json`, which lists the runs, operators and seeds behind every curve.
+- `deck.py` holds the slide building blocks.
+- `part1.py`–`part3.py` build the sections.
+- `build_summary.py` builds the deck and writes the notes file. It also checks for campaign IDs, RQ numbers, "logged", over-long titles and slides without notes.
+
+To rebuild, run these from `presentation_bundle/output/_summary`. Matplotlib is a user install, so don't use `-I`. `make_figs.py graphs` redraws only the bar and dot graphs.
+
+```bash
+python -E -P -X utf8 make_figs.py
+python -E -P -X utf8 build_summary.py
+```
+
+**Where each graph's numbers come from.**
+- **Learning curves (`c_*`)** are drawn from the raw runs by the thesis's own code, `results/analysis/scripts/learning_curves.py`. They use the same data and rules as `figures/curves/` (mean ± 1 SD over the runs; a stopped run keeps its last value). Only the size and type are larger.
+- **Other graphs (`g_*`)** take their numbers from thesis ch. 6 and from the documents named in the tables below.
+- **Text-only slides** take their numbers from the same documents and thesis ch. 6–7:
+  - the overview (slides 3–7);
+  - the section summaries (16, 25, 36, 53, 62, 66);
+  - the table of each method in each setting (68);
+  - the open questions (70);
+  - the campaign register (72–73).
+- **The last-campaign slide (69)** follows [../extension_phase4.md](../extension_phase4.md).
+
+Learning curves (`c_*`):
+
+| slides | campaign | run folders in `results/` | results document |
+|---|---|---|---|
+| 10 | dependency with policy-oracle demonstrations (takeovers by the geometric oracle) | `first_machine/campaigns/po_rq1_campaign/` | thesis § 6.1 |
+| 12 | ladder | `first_machine/campaigns/synthetic_suite/L0_original` … `L5_full` | [first_machine_novice_test_and_ladder.md](first_machine_novice_test_and_ladder.md) |
+| 13, 22, 32, 46, 55 | final study | `second_machine/2026-11_final_study/final/F1_hard`, `F2_standard` | [final_study_results.md](final_study_results.md), corrected in [extension_0_2_results.md](extension_0_2_results.md) (two NaN runs) |
+| 14 | hex pilot, wider start | `second_machine/2026-11_extension_0-2/extension/P4_hexwide/` | [extension_0_2_results.md](extension_0_2_results.md) |
+| 18, 40 | structural ablation (first ensemble, critics' score) | `first_machine/campaigns/rq3_plain_logged_quality/` | [rq4_ensemble_convergence_and_qa_log.md](rq4_ensemble_convergence_and_qa_log.md), thesis § 6.2 |
+| 19 | fixed ensemble vs HIL-SERL | `first_machine/campaigns/rq4_ensemble_convergence/` | the same |
+| 20 | ensemble-fix ablation | `first_machine/2026-11_ensemble_fix_ablation/` | [ensemble_fix_ablation_results.md](ensemble_fix_ablation_results.md) |
+| 21, 31 | comprehensive study A | `second_machine/2026-11_comprehensive_study/A_consistent/` | [comprehensive_study_results.md](comprehensive_study_results.md) |
+| 43, 60 | comprehensive study B | `second_machine/2026-11_comprehensive_study/B_quality/` | the same |
+| 24 | update-ratio pilot | `second_machine/2026-12_utd_pilot/U1_main/` | [utd_pilot_results.md](utd_pilot_results.md) |
+| 29 | first asking experiment | `first_machine/campaigns/active_effect/` | thesis § 6.5 |
+| 30 | asking rate | `first_machine/campaigns/active_ratematch/` | [first_machine_asking_rate_results_and_qa_log.md](first_machine_asking_rate_results_and_qa_log.md) |
+| 44 | perfect score | `first_machine/campaigns/aqi_oracle_quality/` | [aqi_oracle_quality_results_and_qa_log.md](aqi_oracle_quality_results_and_qa_log.md) |
+| 47 | careful-operator control | the final study's folders + `second_machine/2026-11_careful_control/final_careful/F3_careful_hard`, `F4_careful_standard` | [careful_control_results.md](careful_control_results.md) |
+| 48, 49 | imitation twins | `F2_standard` + `second_machine/2026-11_extension_0-2/final_twins/F4_careful_standard`, `F5_bc_standard`, `F6_bc_careful_standard` | [extension_0_2_results.md](extension_0_2_results.md) |
+| 23, 34, 50, 52, 58, 61, 64 | hex study | `second_machine/2026-11_phase3/X1_careless`, `X2_careful` | [phase3_results.md](phase3_results.md) |
+
+Other graphs (`g_*`) and figures:
+
+| slide | graph | numbers from |
+|---|---|---|
+| 9 | `g_tiers`: success per tier, original platform | `first_machine/campaign_reports/rq1_geometric/`, `rq1_policy_oracle/`; thesis fig. 6.1 |
+| 11 | `g_ladder`: steps to the first success without help | [first_machine_novice_test_and_ladder.md](first_machine_novice_test_and_ladder.md) |
+| 15 | `g_hex_tiers`: AULC of experts and intermediates | [phase3_results.md](phase3_results.md) |
+| 28 | `g_sigma`: AUROC of the critics' disagreement | [first_machine_asking_rate_results_and_qa_log.md](first_machine_asking_rate_results_and_qa_log.md) |
+| 33 | `g_rate`: success against operator time | thesis fig. 6.4 |
+| 35 | `g_hex_timing`: insertions per 100 operator steps | [hex_asking_offline.md](hex_asking_offline.md) |
+| 39 | `g_cf`: AUROC of the critics' comparison | [rq4_ensemble_convergence_and_qa_log.md](rq4_ensemble_convergence_and_qa_log.md) (0.18), [first_machine_grading_and_asking_results_and_qa_log.md](first_machine_full_history/first_machine_grading_and_asking_results_and_qa_log.md) (0.19), `ratematch_audit_ei.py` (0.15), [../counterfactual_score_study.md](../counterfactual_score_study.md) (five variants), the comprehensive and final studies (0.47) |
+| 41 | `g_leak`: timing leakage of the behavioural score | [first_machine_synthesis.md](first_machine_full_history/first_machine_synthesis.md), [inconsistent_operator_results_and_qa_log.md](inconsistent_operator_results_and_qa_log.md) |
+| 42 | `g_scores`: AUROC of six scores against the careless label | `results/analysis/outputs/audit_ei/` (`audit_compare.py`), [comprehensive_study_results.md](comprehensive_study_results.md) § 4, [final_study_results.md](final_study_results.md) |
+| 45 | `g_novice`: the novice test | [first_machine_novice_test_and_ladder.md](first_machine_novice_test_and_ladder.md) |
+| 51 | `g_score_imitation`: score AUROC with and without imitation | [phase3_results.md](phase3_results.md) § 3 (`phase3_audit_by_arm.py`), `results/analysis/outputs/score_audit_cuboid_by_arm.csv` |
+| 56 | `g_final_effort`: success, steps and operator steps | [final_study_results.md](final_study_results.md); HIL-SERL 97.3 % without the two NaN runs ([extension_0_2_results.md](extension_0_2_results.md)) |
+| 57, 59 | `g_hex_contrasts`, `g_hex_steps`: the hex study's contrasts and AULC step by step | [phase3_results.md](phase3_results.md) § 2 |
+| 65 | `figures/sampled_ruler.png` | [sampled_ruler_results.md](sampled_ruler_results.md) |
+
 ## 6. Other material you gave me (not data, kept where it is)
 
 | what | where |
 |---|---|
 | your edited versions of the Siemens deck | `presentation_bundle/output/_backup/` (every version since 5 Nov, 21:36); current: `presentation_bundle/output/AQI-HIL-SERL_Siemens_short_updated.pptx` |
-| deck generators | `presentation_bundle/output/_siemens/` (short deck), `presentation_bundle/output/_build/` (long deck) |
+| deck generators | `presentation_bundle/output/_siemens/` (short deck), `presentation_bundle/output/_build/` (long deck), `presentation_bundle/output/_summary/` (summary of findings, 6 Dec, § 5b) |
 | thesis LaTeX draft | `thesis/` at the repo root since 15 Nov (git-excluded via `.git/info/exclude`, never pushed); the old copy in `%USERPROFILE%\OneDrive\Downloads\Thesis+Starter+Kit++(Status+24.03.25)\…\50 Thesis\20_MA_Thesis_LaTeX` is frozen |
 | papers and planning documents | `%USERPROFILE%\OneDrive\Work Computer\` |
 
