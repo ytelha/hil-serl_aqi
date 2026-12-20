@@ -2,7 +2,11 @@
 
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 
-In MuJoCo, a simulated Franka Panda learned to insert a cuboid peg. Across nine synthetic operators and two training seeds per operator, the tuned critic ensemble achieved **82.3% mean autonomous insertion success**, compared with **84.2% for plain HIL-SERL** under the same evaluation protocol. Each method converged in 16 of 18 training runs. [Experiment settings and results, §10](docs/thesis/rq4_ensemble_convergence_and_qa_log.md)
+A simulated Franka Panda learns to align and insert a hexagonal peg in MuJoCo while a synthetic operator can take over during training. In the 216-run hex-peg study, AQI with careful operators averaged **94.1% autonomous insertion success across training checkpoints**, compared with **72.5% for plain HIL-SERL**. AQI led in all 12 matched operator–seed pairs (six operators × two seeds). This exploratory comparison used nine test poses at each of ten checkpoints over 20,000 environment steps. [Phase 3 results and per-run records](docs/thesis/phase3_results.md)
+
+**How the robot chooses an action matters.** A follow-up evaluated the finished policies without operator help on the same 12 training-start poses. For AQI trained with careful operators, mean insertion success was **99% when the policy chose its most likely action and 25% when it sampled an action**. Plain HIL-SERL scored 100% in both modes. Each figure averages 12 trained policies. [Sampled-action results](docs/thesis/sampled_ruler_results.md)
+
+**Operator dependence varied by setup.** The thesis reports dependence in three of five configurations. In the policy-oracle campaign, the learned policy supplied the initial demonstrations and the geometric oracle supplied all training takeovers. [December correction and campaign records](docs/thesis/rq1_oracle_setup_and_qa_log.md)
 
 This repository implements **AQI-HIL-SERL** — *Active and Quality-Aware
 Intervention* human-in-the-loop reinforcement learning for operator-robust
@@ -51,7 +55,7 @@ existing open-source human-in-the-loop RL framework and adds two contributions:
 > full; and [docs/architecture.md](./docs/architecture.md) maps which script
 > writes and reads what.
 >
-> **Current state of the studies (December 2026):** [docs/thesis/README.md](./docs/thesis/README.md)
+> **Study index (December 2026):** [docs/thesis/README.md](./docs/thesis/README.md)
 > lists every study, newest first, with its results document. The studies are run from their specifications:
 > [docs/comprehensive_study.md](./docs/comprehensive_study.md) (5–9 Nov),
 > [docs/final_study.md](./docs/final_study.md) (asking × grading, 15–19 Nov),
@@ -59,7 +63,7 @@ existing open-source human-in-the-loop RL framework and adds two contributions:
 > task, 20–23 Nov), [docs/extension_phase3.md](./docs/extension_phase3.md) (phase 3, the main study on the
 > hex peg, 24 Nov–1 Dec) and [docs/extension_phase4.md](./docs/extension_phase4.md) (phase 4, the last campaign:
 > the temperature limit, the operator-time controller, learning without imitation, the Bernoulli mask and the
-> critics' update rate; from 7 Dec). How a run is trained, stopped and scored is in
+> critics' update rate). The repository includes the phase 4 protocol. Its results report is kept outside Git. How a run is trained, stopped and scored is in
 > [docs/campaign_runner.md](./docs/campaign_runner.md) and [docs/eval_ruler.md](./docs/eval_ruler.md). The
 > September logs in `docs/thesis/rq*_*.md` record the early ensemble and quality-score work (old question
 > numbering); `docs/critic_ensemble.md` §4.2 and §7 summarise them.
