@@ -4,6 +4,9 @@ training's own starts (docs/sampled_ruler.md).
     python examples/sampled_ruler.py run --source <finished phase-3 root> [--root runs/sampled_ruler] [--parallel 4]
     python examples/sampled_ruler.py report [--root runs/sampled_ruler] [--results results/sampled_ruler]
     (--study phase4 --source <finished phase-4 root>: the same test on phase 4's end checkpoints, its own arms)
+    (--study phase4-all: every arm of phase 4's five main campaigns, after the campaign; run it into a copy of the
+     pipeline's own folder <phase-4 root>_sampled, so that what that test scored is kept and only the rest is scored;
+     --campaigns narrows it to some of them)
 
 Why: the ruler and the mini-evaluation run the policy's most likely action (argmax) from lateral offsets at yaw 0.
 During training the actor SAMPLES its actions, from starts that also vary sideways and in yaw. This test scores the
@@ -47,21 +50,40 @@ STUDIES = {
                    imitation=("bc", "bc-discard", "aqi"), reference=("keepall", "hilserl")),
     "phase4": dict(configs=HERE / "campaigns" / "phase4", campaigns=("Y1_careless", "Y2_careful"),
                    imitation=("bc-cap", "bc-discard-cap", "aqi-ctrl-cap"), reference=("keepall",)),
+    # every arm of phase 4's main campaigns (the smoke left out), scored after the campaign (Dec 2026). Y3-Y5 have no
+    # keepall arm: they compare with Y1_careless's, trained on the same inputs with the same sometimes-careless
+    # operator (as phase4_analysis pairs them). Y2_careful's operator is never careless: no reference from Y1.
+    "phase4-all": dict(configs=HERE / "campaigns" / "phase4",
+                       campaigns=("Y1_careless", "Y2_careful", "Y3_no_imitation", "Y4_mask", "Y5_update_rate"),
+                       imitation=("bc-cap", "bc-discard-cap", "bc-random-cap", "aqi-ctrl-cap"),
+                       reference=("keepall", "asks-ctrl", "random-ctrl",
+                                  "discard", "perfect", "aqi-ctrl", "discard-random", "reweight", "outcome",
+                                  "ens-p07", "ens-nomask", "asks-ctrl-p07", "asks-ctrl-nomask",
+                                  "hilserl", "hilserl-g5", "ens-g5", "hilserl-g10", "ens-g10", "hilserl-g20", "ens-g20"),
+                       keepall_from={"Y3_no_imitation": "Y1_careless", "Y4_mask": "Y1_careless",
+                                     "Y5_update_rate": "Y1_careless"}),
 }
 CONFIGS = HERE / "campaigns" / "phase3"
 CAMPAIGNS = ("X1_careless", "X2_careful")
 IMITATION = ("bc", "bc-discard", "aqi")          # arms with an imitation loss
 REFERENCE = ("keepall", "hilserl")               # arms without one
 ARMS = REFERENCE + IMITATION
+KEEPALL_FROM = {}                                # {campaign without keepall: the campaign whose keepall it compares with}
 
 
-def configure(study="phase3"):
-    """Point the module at one study's configs, campaigns and arms."""
-    global CONFIGS, CAMPAIGNS, IMITATION, REFERENCE, ARMS
+def configure(study="phase3", campaigns=None):
+    """Point the module at one study's configs, campaigns and arms. campaigns: some of the study's (its order kept)."""
+    global CONFIGS, CAMPAIGNS, IMITATION, REFERENCE, ARMS, KEEPALL_FROM
     d = STUDIES[study]
     CONFIGS, CAMPAIGNS = d["configs"], d["campaigns"]
+    if campaigns:
+        unknown = [c for c in campaigns if c not in CAMPAIGNS]
+        if unknown:
+            raise ValueError(f"not a campaign of {study}: {', '.join(unknown)} (it has {', '.join(CAMPAIGNS)})")
+        CAMPAIGNS = tuple(c for c in CAMPAIGNS if c in campaigns)
     IMITATION, REFERENCE = d["imitation"], d["reference"]
     ARMS = REFERENCE + IMITATION
+    KEEPALL_FROM = dict(d.get("keepall_from") or {})
 MODES = {"deterministic": "--argmax", "sampled": "--noargmax"}
 N_STARTS, SEED0 = 12, 1000                       # training starts per run, and their first reset seed
 MATCH_MIN = 8                                    # of the 9 ruler poses: the preflight must repeat the recorded result
@@ -267,6 +289,8 @@ class Status:
                 L += [f"About {self.d['eta_h']:.1f} h left at the current pace.", ""]
             L += ["## Notes", ""] + ([f"- {n}" for n in self.d["notes"]] or ["- none"])
             L += ["", "## Failed", ""] + ([f"- {n}" for n in self.d["failed"]] or ["- none"])
+            if self.d.get("earlier"):
+                L += ["", "## Earlier sessions in this folder", ""] + [f"- {n}" for n in self.d["earlier"]]
             (self.root / "STATUS.md").write_text("\n".join(L) + "\n", encoding="utf-8")
 
 
@@ -276,8 +300,12 @@ def cmd_run(a, launch=rc._launch):
         print(f"[sampled] --root {root} must not be inside the source, which is only read")
         return 2
     root.mkdir(parents=True, exist_ok=True)
+    prev_st = _json(root / "STATUS.json")
     st = Status(root)
-    problems = [f"{n}: {why}" for n in CAMPAIGNS for why in [check_source(source, n)] if why]
+    if prev_st:                                       # what an earlier session here found (e.g. the pipeline's test)
+        st.d["earlier"] = (prev_st.get("earlier") or []) + [
+            f"{prev_st.get('started')} ({prev_st.get('state')}): " + "; ".join(prev_st.get("notes") or ["no notes"])]
+    problems =[f"{n}: {why}" for n in CAMPAIGNS for why in [check_source(source, n)] if why]
     if problems:
         st.write(state="stopped: the source does not fit", notes=problems)
         print("[sampled] NOT STARTED\n  - " + "\n  - ".join(problems))
@@ -302,28 +330,37 @@ def cmd_run(a, launch=rc._launch):
     if prev and prev.get("source") != str(source):
         st.write(state="stopped: another source in this folder", notes=[f"first run used {prev.get('source')}"])
         return 2
+    fps = dict(prev.get("fingerprints") or {})       # per campaign: a later session may add campaigns
+    for n in CAMPAIGNS:
+        fps.setdefault(n, fingerprint(source, [n]))
     write_json(root / "source.json", {"source": str(source), "fingerprint": prev.get("fingerprint") or before,
-                                      "starts": a.starts, "arms": a.arms})
+                                      "fingerprints": fps, "starts": a.starts, "arms": a.arms})
     for j in jobs:                                    # what the campaign recorded, so the report needs no source
         write_json(root / "recorded" / j["campaign"] / f"{j['cell']}.json",
                    {"step": j["step"], "trials": [{k: t.get(k) for k in ("trial", "dx_mm", "dyaw_rad", "success", "steps")}
                                                   for t in recorded_trials(source, j)]})
-    write_json(root / "jobs.json", jobs)
+    new = {(j["campaign"], j["cell"]) for j in jobs}  # runs an earlier session scored here stay in the report
+    write_json(root / "jobs.json", [j for j in _json(root / "jobs.json") or [] if (j["campaign"], j["cell"]) not in new]
+               + jobs)
     mem = min(0.5, 0.6 / max(1, a.parallel))
     total = 2 * len(jobs)
     est = total * (SEC_FIXED + SEC_PER_STEP * (len(_json(root / f"grid_{CAMPAIGNS[0]}.json")["trials"]) * 90)) / 3600 / a.parallel
     print(f"[sampled] {len(jobs)} runs x 2 modes, {a.parallel} side by side; rough estimate {est:.1f} h "
           "(90 simulated steps per trial; unknown before the first results)")
     if a.dry:
+        for s in skipped:
+            print("[sampled] DRY: skipped", s)
         for j in jobs[:2]:
             for m in MODES:
                 print("[sampled] DRY:", " ".join(ruler_cmd(args[j["campaign"]], j, m, root / f"grid_{j['campaign']}.json",
                                                          out_dir(root, j, m))))
         return 0
 
-    # ---- preflight: repeat one recorded score exactly as the campaign made it, then one sampled run
+    # ---- preflight: repeat one recorded score exactly as the campaign made it, then one sampled run. A run not
+    # scored yet if there is one, so that a later session (another clone, another day) is checked as well.
     solved = [j for j in jobs if sum(bool(t["success"]) for t in recorded_trials(source, j)) >= 9]
-    pre = (solved or jobs)[0]
+    fresh = [j for j in solved if not scored(root, j, "deterministic")]
+    pre = (fresh or solved or jobs)[0]
     st.write(total=total, notes=st.d["notes"] + [f"preflight on {pre['campaign']}/{pre['cell']} (learner step {pre['step']})"])
     if not (score(root, args[pre["campaign"]], pre, "deterministic", mem, launch)
             and score(root, args[pre["campaign"]], pre, "sampled", mem, launch)):
@@ -371,8 +408,8 @@ def cmd_run(a, launch=rc._launch):
         todo = failed
         if not todo:
             break
-    after = fingerprint(source)
-    same_source = after == (_json(root / "source.json") or {}).get("fingerprint")
+    fps = (_json(root / "source.json") or {}).get("fingerprints") or {}
+    same_source = all(fingerprint(source, [n]) == fps.get(n) for n in CAMPAIGNS)
     st.write(state="finished" + (" with failures" if todo else ""), eta_h=None,
              notes=st.d["notes"] + ["the source folder is unchanged" if same_source else
                                     "WARNING: the source folder changed while the test ran"])
@@ -418,10 +455,13 @@ def flip_p(d):
     return hits / 2 ** n
 
 
-def paired(runs, camp, arm, a, b, ref=None):
+def paired(runs, camp, arm, a, b, ref=None, ref_camp=None):
     """Per run: condition a - condition b of `arm` (in points); with `ref`, minus the same difference of `ref` for the
-    same operator and seed. Returns the summary with exact tests, also over the operator means."""
+    same operator and seed (in campaign `ref_camp`, by default the same one). Returns the summary with exact tests,
+    also over the operator means."""
     idx = {(r["arm"], r["operator"], r["seed"]): r for r in runs if r["campaign"] == camp}
+    ridx = idx if ref_camp in (None, camp) else {(r["arm"], r["operator"], r["seed"]): r
+                                                 for r in runs if r["campaign"] == ref_camp}
 
     def diff(r):
         x, y = r["cond"].get(a), r["cond"].get(b)
@@ -432,7 +472,7 @@ def paired(runs, camp, arm, a, b, ref=None):
             continue
         v = diff(r)
         if ref is not None:
-            q = idx.get((ref, op, seed))
+            q = ridx.get((ref, op, seed))
             w = diff(q) if q else None
             v = None if v is None or w is None else v - w
         if v is not None:
@@ -458,15 +498,24 @@ def reading(table):
     than FLOOR_PP % of the training starts with its most likely action is judged on the ruler poses instead. Returns
     (verdict, explanation)."""
     have = [a for a in table if table[a]["sampling"] and table[a]["starts"]]
-    if not any(a in have for a in IMITATION) or not any(a in have for a in REFERENCE):
+    im = [a for a in have if a in IMITATION]
+    ref = [a for a in have if a in REFERENCE]
+    if not ref or (not im and len(ref) < len(table)):  # a campaign without imitation arms: all of them are needed
         return "incomplete", "at least one arm with and one without imitation are needed"
     floor = [a for a in have if table[a]["det_training"] is not None and table[a]["det_training"] < FLOOR_PP]
     samp = {a: is_drop(table[a]["sampling_ruler" if a in floor else "sampling"]) for a in have}
     start = {a: is_drop(table[a]["starts"]) for a in have}
-    im = [a for a in have if a in IMITATION]
-    ref = [a for a in have if a in REFERENCE]
     parts = []
-    if any(samp[a] for a in im) and not any(samp[a] for a in ref):
+    if not im:                                        # phase 4's campaigns without imitation
+        if any(samp.values()):
+            verdict = "sampling affects arms without imitation"
+            parts.append("sampled actions lower the success of " + ", ".join(a for a in ref if samp[a])
+                         + " although none of these arms imitates: sampling alone, not imitation, lowers it here")
+        else:
+            verdict = "no drop without imitation"
+            parts.append("no arm loses much with sampled actions: for these policies the ruler's most likely action "
+                         "and training's sampled actions agree")
+    elif any(samp[a] for a in im) and not any(samp[a] for a in ref):
         verdict = "sampling"
         parts.append("sampled actions fail for " + ", ".join(a for a in im if samp[a])
                      + " but not for the arms without imitation: the randomness of these policies lowers their success, and the "
@@ -507,6 +556,8 @@ def render(runs, info):
          "means). The reading rules were fixed before the test (docs/sampled_ruler.md).", ""]
     if info.get("notes"):
         L += ["**Notes of the run:** " + "; ".join(info["notes"]) + ".", ""]
+    if info.get("earlier"):
+        L += ["**Earlier sessions in this folder:**", ""] + [f"- {e}" for e in info["earlier"]] + [""]
     out = {"campaigns": {}}
     for camp in CAMPAIGNS:
         cr = [r for r in runs if r["campaign"] == camp]
@@ -522,6 +573,7 @@ def render(runs, info):
               "success on training starts (det. / sampled) |",
               "|---|---|---|---|---|---|---|"]
         table = {}
+        ref_camp = camp if any(r["arm"] == "keepall" for r in cr) else KEEPALL_FROM.get(camp, camp)
         for arm in [a for a in ARMS if any(r["arm"] == a for r in cr)]:
             rs = [r for r in cr if r["arm"] == arm]
 
@@ -537,15 +589,18 @@ def render(runs, info):
                           "sampling_ruler": paired(runs, camp, arm, "ruler/sampled", "ruler/deterministic"),
                           "starts": paired(runs, camp, arm, "training/deterministic", "ruler/deterministic"),
                           "sampling_vs_keepall": (paired(runs, camp, arm, "training/sampled", "training/deterministic",
-                                                         ref="keepall") if arm != "keepall" else None)}
+                                                         ref="keepall", ref_camp=ref_camp) if arm != "keepall" else None)}
+        vs = "keepall's" if ref_camp == camp else f"keepall's in {ref_camp} (same operators and seeds)"
         L += ["", "| arm | effect of sampling, training starts | effect of sampling, ruler poses | effect of the training "
-              "starts, deterministic | effect of sampling on the training starts minus keepall's |", "|---|---|---|---|---|"]
+              f"starts, deterministic | effect of sampling on the training starts minus {vs} |", "|---|---|---|---|---|"]
         for arm, t in table.items():
             L.append(f"| {arm} | {_pp(t['sampling'])} | {_pp(t['sampling_ruler'])} | {_pp(t['starts'])} | "
                      f"{_pp(t['sampling_vs_keepall'])} |")
         verdict, why = reading(table)
         L += ["", f"**Reading: {verdict}.** {why[0].upper() + why[1:]}.", ""]
         out["campaigns"][camp] = {"check": [same, n], "arms": table, "reading": verdict, "why": why}
+        if ref_camp != camp:
+            out["campaigns"][camp]["keepall_from"] = ref_camp
     L += ["## Every run", "", "| campaign | run | checkpoint | ruler det. / sampled | training starts det. / sampled | "
           "steps to success on training starts (det. / sampled) | repeats the record |", "|---|---|---|---|---|---|---|"]
     for r in sorted(runs, key=lambda r: (r["campaign"], ARMS.index(r["arm"]) if r["arm"] in ARMS else 99, r["operator"], r["seed"])):
@@ -578,8 +633,10 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run", help="score the finished runs (resumable; the source is only read)")
-    r.add_argument("--study", choices=sorted(STUDIES), default="phase3", help="whose runs: phase3 (default) or phase4")
+    r.add_argument("--study", choices=sorted(STUDIES), default="phase3",
+                   help="whose runs: phase3 (default), phase4 (the pipeline's own test) or phase4-all (every arm)")
     r.add_argument("--source", required=True, help="finished root of the study, e.g. <clone>/runs/phase3")
+    r.add_argument("--campaigns", default=None, help="comma list: only these of the study's campaigns")
     r.add_argument("--root", default=str(REPO / "runs" / "sampled_ruler"))
     r.add_argument("--parallel", type=int, default=1, help="ruler processes side by side")
     r.add_argument("--starts", type=int, default=N_STARTS, help="training starts per run and mode")
@@ -590,7 +647,10 @@ def main(argv=None):
     p.add_argument("--root", default=str(REPO / "runs" / "sampled_ruler"))
     p.add_argument("--results", default=str(REPO / "results" / "sampled_ruler"))
     a = ap.parse_args(argv)
-    configure(a.study)
+    try:
+        configure(a.study, [c for c in (getattr(a, "campaigns", None) or "").split(",") if c])
+    except ValueError as exc:
+        ap.error(str(exc))
     if a.cmd == "run" and not a.arms:
         a.arms = ",".join(ARMS)
     return cmd_run(a) if a.cmd == "run" else cmd_report(a)

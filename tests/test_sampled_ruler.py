@@ -34,12 +34,13 @@ POSES = [{"dx_mm": float(x), "dyaw_rad": 0.0, "rep": 0} for x in range(-24, 25, 
 
 # ---------------------------------------------------------------- fixture: a finished phase-3 root and a fake ruler
 def make_source(root, arms=("keepall", "aqi"), ops=("exp00", "int00"), seeds=(0, 1), recorded=9):
+    """arms: the same arms in every campaign, or {campaign: arms}."""
     for name in sr.CAMPAIGNS:
         camp = root / name
         (camp / "checkpoints").mkdir(parents=True)
         (camp / "eval_grid.json").write_text(json.dumps({"trials": POSES, "peg_shape": "hex"}))
         (camp / "suite_setting.json").write_text(json.dumps({"config_sha256": sr.sha256(sr.CONFIGS / f"{name}.yaml")}))
-        for arm in arms:
+        for arm in (arms.get(name, ()) if isinstance(arms, dict) else arms):
             for op in ops:
                 for seed in seeds:
                     cell = f"{arm}_{op}_s{seed}"
@@ -375,6 +376,153 @@ def test_reading_rules():
     assert _reading(low)["reading"] == "not sampling"
     r = _reading(low, {"bc": 30})
     assert r["reading"] == "sampling" and "ruler poses for bc" in r["why"], r
+
+
+# ---------------------------------------------------------------- every arm of phase 4, after the pipeline's own test
+def test_phase4_all_covers_every_arm_of_the_configs():
+    try:
+        sr.configure("phase4-all")
+        assert sr.CAMPAIGNS == ("Y1_careless", "Y2_careful", "Y3_no_imitation", "Y4_mask", "Y5_update_rate")
+        seen, imitating = [], set()
+        for name in sr.CAMPAIGNS:
+            cfg = sr.rc.load_config(str(sr.CONFIGS / f"{name}.yaml"))
+            seen += list(cfg["methods"])
+            for a in cfg["methods"]:                      # the arm's own weight, else an override, else the campaign's
+                w = next((d["bc_loss_weight"] for d in ((cfg.get("arms") or {}).get(a) or {},
+                                                         (cfg.get("method_overrides") or {}).get(a) or {},
+                                                         cfg.get("aqi") or {}) if "bc_loss_weight" in d), 0.0)
+                imitating |= {a} if float(w) > 0 else set()
+        assert set(seen) == set(sr.ARMS) and len(sr.ARMS) == len(set(sr.ARMS)), sorted(set(seen) ^ set(sr.ARMS))
+        assert imitating == set(sr.IMITATION), imitating
+        # a campaign without keepall borrows Y1's only if its operator is Y1's (careless in the same share)
+        y1 = sr.rc.load_config(str(sr.CONFIGS / "Y1_careless.yaml"))
+        assert "keepall" in y1["methods"] and set(sr.KEEPALL_FROM.values()) == {"Y1_careless"}
+        assert set(sr.KEEPALL_FROM) == {"Y3_no_imitation", "Y4_mask", "Y5_update_rate"}
+        for name in sr.CAMPAIGNS:
+            cfg = sr.rc.load_config(str(sr.CONFIGS / f"{name}.yaml"))
+            same = all((cfg.get("aqi") or {}).get(k) == y1["aqi"].get(k)
+                       for k in ("synthetic_inconsistent", "synthetic_bad_share"))
+            assert ("keepall" in cfg["methods"] or name in sr.KEEPALL_FROM) == same, name
+        # the pipeline's own test keeps its campaigns and arms; its arms are a part of the new study's
+        p4 = sr.STUDIES["phase4"]
+        assert p4["campaigns"] == ("Y1_careless", "Y2_careful") and p4["reference"] == ("keepall",)
+        assert p4["imitation"] == ("bc-cap", "bc-discard-cap", "aqi-ctrl-cap") and "ref_campaign" not in p4
+        assert set(p4["imitation"]) <= set(sr.IMITATION) and set(p4["reference"]) <= set(sr.REFERENCE)
+        sr.configure("phase4-all", ["Y5_update_rate", "Y1_careless"])
+        assert sr.CAMPAIGNS == ("Y1_careless", "Y5_update_rate")
+        try:
+            sr.configure("phase4-all", ["Y9_none"])
+            raise AssertionError("an unknown campaign was accepted")
+        except ValueError as exc:
+            assert "Y9_none" in str(exc)
+    finally:
+        sr.configure("phase3")
+
+
+def _bc_fails_sampled(arm, sampled, seeded, i):
+    """Imitating arms fail sampled actions from the training starts (one in six solved); every other arm solves all."""
+    return True if arm not in sr.STUDIES["phase4-all"]["imitation"] or not (sampled and seeded) else i % 6 == 0
+
+
+def _main(fake, argv):
+    real = sr.cmd_run
+    sr.cmd_run = lambda a: real(a, launch=fake)
+    try:
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            return sr.main(argv)
+    finally:
+        sr.cmd_run = real
+
+
+def test_phase4_all_extends_the_pipelines_own_test():
+    arms = {"Y1_careless": ("keepall", "asks-ctrl", "bc-cap"), "Y2_careful": ("bc-cap",),
+            "Y3_no_imitation": ("discard",), "Y4_mask": ("ens-nomask",), "Y5_update_rate": ("hilserl-g20",)}
+    try:
+        with tempfile.TemporaryDirectory() as td:
+            src, own, root, res = (Path(td) / x for x in ("phase4", "phase4_sampled", "phase4_sampled_all", "res"))
+            sr.configure("phase4-all")
+            make_source(src, arms=arms)                   # 7 arms x 2 operators x 2 seeds = 28 finished runs
+            before = {n: sr.fingerprint(src, [n]) for n in sr.CAMPAIGNS}
+            # 1) the pipeline's own test: keepall and bc-cap of Y1, bc-cap of Y2 (12 runs)
+            first = FakeRuler(_bc_fails_sampled)
+            assert _main(first, ["run", "--study", "phase4", "--source", str(src), "--root", str(own),
+                                 "--parallel", "2"]) == 0
+            assert len(first.calls) == 2 * 12 and sr._json(own / "STATUS.json")["state"] == "finished"
+            # 2) every arm, in a copy of that folder: only the 16 new runs are scored, the preflight on one of them
+            import shutil
+            shutil.copytree(own, root)
+            second = FakeRuler(_bc_fails_sampled)
+            assert _main(second, ["run", "--study", "phase4-all", "--source", str(src), "--root", str(root),
+                                  "--parallel", "2"]) == 0
+            scored_now = {Path(dict(zip(c, c[1:]))["--checkpoint_path"]).parent.parent.name + "/"
+                          + Path(dict(zip(c, c[1:]))["--checkpoint_path"]).name for c in second.calls}
+            assert len(second.calls) == 2 * 16 and len(scored_now) == 16, len(second.calls)
+            assert not any(s.split("/")[1].split("_")[0] in ("keepall", "bc-cap") and s.startswith(("Y1", "Y2"))
+                           for s in scored_now), scored_now
+            st = sr._json(root / "STATUS.json")
+            assert st["state"] == "finished" and st["done"] == st["total"] == 56 and not st["failed"], st
+            assert any("unchanged" in n for n in st["notes"]) and any("preflight:" in n for n in st["notes"])
+            pre = next(n for n in st["notes"] if n.startswith("preflight on"))
+            assert not any(x in pre for x in ("Y1_careless/keepall", "Y1_careless/bc-cap", "Y2_careful/")), pre
+            assert len(st["earlier"]) == 1 and "(finished)" in st["earlier"][0] and "preflight" in st["earlier"][0]
+            assert set(sr._json(root / "source.json")["fingerprints"]) == set(sr.CAMPAIGNS)
+            assert {n: sr.fingerprint(src, [n]) for n in sr.CAMPAIGNS} == before
+            assert len(sr._json(root / "jobs.json")) == 28
+            assert sr._json(own / "STATUS.json")["state"] == "finished" and len(sr._json(own / "jobs.json")) == 12
+            # 3) one campaign again: nothing to score, and the other campaigns stay in the folder's list
+            third = FakeRuler(_bc_fails_sampled)
+            assert _main(third, ["run", "--study", "phase4-all", "--campaigns", "Y5_update_rate", "--source", str(src),
+                                 "--root", str(root)]) == 0 and not third.calls
+            assert len(sr._json(root / "jobs.json")) == 28 and len(sr._json(root / "STATUS.json")["earlier"]) == 2
+            try:
+                _main(third, ["run", "--study", "phase4-all", "--campaigns", "Y9_none", "--source", str(src),
+                              "--root", str(root)])
+                raise AssertionError("an unknown campaign was accepted")
+            except SystemExit as exc:
+                assert exc.code == 2
+            # 4) the report: every campaign, Y1's keepall as the reference where a campaign has none
+            with contextlib.redirect_stdout(io.StringIO()):
+                assert sr.main(["report", "--study", "phase4-all", "--root", str(root), "--results", str(res)]) == 0
+            out = sr._json(res / "sampled_ruler.json")["campaigns"]
+            assert set(out) == set(sr.CAMPAIGNS)
+            assert out["Y1_careless"]["reading"] == "sampling" and "keepall_from" not in out["Y1_careless"]
+            assert out["Y2_careful"]["reading"] == "incomplete"
+            for camp in ("Y3_no_imitation", "Y4_mask", "Y5_update_rate"):
+                c = out[camp]
+                assert c["reading"] == "no drop without imitation" and c["keepall_from"] == "Y1_careless", c
+                (arm,) = c["arms"]
+                assert c["arms"][arm]["sampling"]["mean"] == 0 and c["arms"][arm]["sampling_vs_keepall"]["n"] == 4
+            bc = out["Y1_careless"]["arms"]["bc-cap"]
+            assert abs(bc["sampling"]["mean"] + 100 * 10 / 12) < 1e-6 and bc["sampling_vs_keepall"]["n"] == 4
+            assert out["Y2_careful"]["arms"]["bc-cap"]["sampling_vs_keepall"] is None      # as in the pipeline's test
+            text = (res / "SAMPLED_RULER_REPORT.md").read_text(encoding="utf-8")
+            assert "minus keepall's in Y1_careless (same operators and seeds)" in text
+            assert "Earlier sessions in this folder" in text and "Reading: no drop without imitation." in text
+            assert len(sr._json(res / "sampled_ruler_runs.json")) == 28
+            # the pipeline's own report of its folder is as before: its arms only, no reference from another campaign
+            with contextlib.redirect_stdout(io.StringIO()):
+                assert sr.main(["report", "--study", "phase4", "--root", str(own), "--results", str(Path(td) / "r4")]) == 0
+            o4 = sr._json(Path(td) / "r4" / "sampled_ruler.json")["campaigns"]
+            assert set(o4) == {"Y1_careless", "Y2_careful"} and set(o4["Y1_careless"]["arms"]) == {"keepall", "bc-cap"}
+            assert "minus keepall's |" in (Path(td) / "r4" / "SAMPLED_RULER_REPORT.md").read_text(encoding="utf-8")
+    finally:
+        sr.configure("phase3")
+
+
+def test_reading_without_imitation():
+    try:
+        sr.configure("phase4-all")
+        flat, drop = [(100, 98)] * 12, [(100, 40)] * 9 + [(100, 100)] * 3
+
+        def reading(values):
+            _t, out = sr.render(_runs(values, camp="Y5_update_rate"), {})
+            return out["campaigns"]["Y5_update_rate"]
+        assert reading({"hilserl": flat, "ens-g20": flat})["reading"] == "no drop without imitation"
+        r = reading({"hilserl": flat, "ens-g20": drop})
+        assert r["reading"] == "sampling affects arms without imitation" and "ens-g20" in r["why"], r
+        assert "hilserl," not in r["why"]
+    finally:
+        sr.configure("phase3")
 
 
 def test_launcher_and_docs():

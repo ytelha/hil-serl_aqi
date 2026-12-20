@@ -2,6 +2,10 @@
 
 > **3 December 2026:** phase 4 runs the same test on its own end checkpoints (`--study phase4`, see
 > [extension_phase4.md](extension_phase4.md)). The test, its checks and its definition of a drop are unchanged.
+>
+> **10 December 2026:** after phase 4's campaign, `--study phase4-all` scores every arm of its five main campaigns,
+> not only the five arms the pipeline scores (see [Every arm of phase 4](#every-arm-of-phase-4-after-its-campaign)).
+> The running campaign was not changed.
 
 Written 1 December 2026, before the test ran. It trains nothing: it scores policies that phase 3
 ([extension_phase3.md](extension_phase3.md)) already trained.
@@ -81,6 +85,8 @@ says so.
 | Sampling causes a drop in an arm without imitation | **Sampling alone does not separate the two groups.** |
 | Sampling causes no drop in any arm | **Randomness would not explain a gap between the ruler and training.** Slow policies or an operator who steps in readily would remain possible. |
 | The starts cause a drop with the most likely action (in addition to any of the above) | **The ruler leaves out hard starts**, for the arms listed. |
+| A campaign without imitation arms (phase 4's Y3–Y5, added 10 Dec 2026): no arm drops | **No drop without imitation:** for these policies the ruler's most likely action and training's sampled actions agree. |
+| A campaign without imitation arms: an arm drops | **Sampling affects arms without imitation**, for the arms listed. |
 
 ## Limits
 
@@ -117,6 +123,38 @@ To check the source and print the first commands without scoring anything:
 ./.venv/bin/python examples/sampled_ruler.py run --source <clone>/runs/phase3 --dry
 ```
 
+## Every arm of phase 4 (after its campaign)
+
+Added 10 December 2026, while phase 4 ran. The pipeline's own test (`--study phase4`) scores `keepall`, `bc-cap`,
+`bc-discard-cap` and `aqi-ctrl-cap` of Y1_careless and `bc-cap` of Y2_careful: 60 runs. `--study phase4-all` scores
+the end checkpoint of every arm of the five main campaigns (Y1_careless, Y2_careful, Y3_no_imitation, Y4_mask,
+Y5_update_rate; the smoke is left out): 25 arms, 300 runs.
+
+```bash
+SAMPLED_STUDY=phase4-all SAMPLED_ROOT=runs/phase4_sampled_all SAMPLED_RESULTS=results/phase4/sampled_all \
+  SAMPLED_COPY_FROM=runs/phase4_sampled bash tools/run_sampled_ruler_unattended.sh --source runs/phase4
+```
+
+- **When:** only after the phase-4 pipeline has finished (`runs/phase4/pipeline.out` ends with its `finished` line).
+  The launcher also waits while that pipeline holds `runs/phase4/.pipeline.lock`. Do not use `--now` here.
+- **Where:** the campaign's own clone is fine once the campaign has ended; the test only reads `runs/phase4`.
+- **Nothing scored twice:** `SAMPLED_COPY_FROM` copies the pipeline's folder `runs/phase4_sampled` to
+  `runs/phase4_sampled_all` before the first start. The runs scored there are kept, and the pipeline's own folder and
+  report stay as they are. The preflight repeats a recorded score on a run not scored yet, so the new session is
+  checked as well. The notes of the earlier session stay in `STATUS.md` and in the report.
+- **Time:** 240 runs are left, 480 scorings. Phase 3's test made 240 scorings in 5 hours with four side by side, half
+  of them for imitating policies whose sampled trials often ran to the 300-step limit. Of the new arms only
+  `bc-random-cap` imitates, so expect roughly 5 to 10 hours.
+- **Some campaigns only:** `--campaigns Y3_no_imitation,Y4_mask` (any of the five) scores only those. A later start
+  adds the others to the same folder and the same report.
+- **Comparison with keepall:** Y3_no_imitation, Y4_mask and Y5_update_rate have no `keepall` arm. Their "minus
+  keepall's" column uses Y1_careless's `keepall`, which trained on the same inputs with the same sometimes-careless
+  operator. Y2_careful's operator is never careless, so it gets no such comparison, as in the pipeline's test.
+- **What it cannot give:** after scoring, the campaign keeps each run's best window and last three checkpoints, so this
+  scores the end of training only. A sampled learning curve or AULC is not possible.
+- **In the phase-4 report:** `examples/phase4_analysis.py` with `--sampled results/phase4/sampled_all` lists the sampled
+  drop of every arm. Its readings use only the arms the pipeline scored, whose scores are the same in both folders.
+
 ## Outputs
 
 | Where | What |
@@ -135,4 +173,4 @@ To check the source and print the first commands without scoring anything:
 | `examples/sampled_ruler.py` | source check, grid, preflight, scoring, report |
 | `examples/eval_ruler.py` | a trial with `reset_seed` starts from the simulator's own random reset; trials without it are unchanged |
 | `tools/run_sampled_ruler_unattended.sh` | launcher |
-| `tests/test_sampled_ruler.py` | tests (no GPU, no simulator) |
+| `tests/test_sampled_ruler.py` | tests (no GPU, no simulator), including every phase-4 arm against the campaign files |
