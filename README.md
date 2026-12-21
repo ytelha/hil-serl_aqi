@@ -6,6 +6,8 @@ A simulated Franka Panda learns to align and insert a hexagonal peg in MuJoCo wh
 
 **How the robot chooses an action matters.** A follow-up evaluated the finished policies without operator help on the same 12 training-start poses. For AQI trained with careful operators, mean insertion success was **99% when the policy chose its most likely action and 25% when it sampled an action**. Plain HIL-SERL scored 100% in both modes. Each figure averages 12 trained policies. [Sampled-action results](docs/thesis/sampled_ruler_results.md)
 
+**The last campaign closed that gap, and asking paid off.** In 300 runs (7–20 December 2026), a limit of 0.01 on SAC's temperature kept the imitating policies at **80–100% with sampled actions**. A new controller held the operator time of asking and of random requests near 25% of the steps. At that equal operator time, asking when the critics disagree averaged **79.3% across training checkpoints, against 62.8% for random requests** (11 of 12 pairs better, none worse). The full method, AQI with imitation, the limit and the controller, averaged **88.9% against 69.8% for plain HIL-SERL**, with 39% fewer operator steps (exploratory, 12 of 12 pairs). In both comparisons the operator was careless in 40% of the takeovers. [Phase 4 results and per-run records](docs/thesis/phase4_results.md)
+
 **Operator dependence varied by setup.** The thesis reports dependence in three of five configurations. In the policy-oracle campaign, the learned policy supplied the initial demonstrations and the geometric oracle supplied all training takeovers. [December correction and campaign records](docs/thesis/rq1_oracle_setup_and_qa_log.md)
 
 This repository implements **AQI-HIL-SERL** — *Active and Quality-Aware
@@ -63,7 +65,7 @@ existing open-source human-in-the-loop RL framework and adds two contributions:
 > task, 20–23 Nov), [docs/extension_phase3.md](./docs/extension_phase3.md) (phase 3, the main study on the
 > hex peg, 24 Nov–1 Dec) and [docs/extension_phase4.md](./docs/extension_phase4.md) (phase 4, the last campaign:
 > the temperature limit, the operator-time controller, learning without imitation, the Bernoulli mask and the
-> critics' update rate). The repository includes the phase 4 protocol. Its results report is kept outside Git. How a run is trained, stopped and scored is in
+> critics' update rate). Phase 4 ran 7–20 Dec, and its results report is [docs/thesis/phase4_results.md](./docs/thesis/phase4_results.md). How a run is trained, stopped and scored is in
 > [docs/campaign_runner.md](./docs/campaign_runner.md) and [docs/eval_ruler.md](./docs/eval_ruler.md). The
 > September logs in `docs/thesis/rq*_*.md` record the early ensemble and quality-score work (old question
 > numbering); `docs/critic_ensemble.md` §4.2 and §7 summarise them.
