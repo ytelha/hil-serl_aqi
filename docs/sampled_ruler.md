@@ -125,6 +125,11 @@ To check the source and print the first commands without scoring anything:
 
 ## Every arm of phase 4 (after its campaign)
 
+> **Ran 20–21 Dec 2026** (240 new runs, 22:59–01:00, exit 0, 600 of 600 scorings; results in
+> [thesis/phase4_results.md](thesis/phase4_results.md) § 4, "Every arm with sampled actions"). No arm drops. The 20
+> arms without imitation keep 99–100 % with sampled actions, the five imitation arms 80–100 %. The random discard
+> loses the most (−11.1 points, not a drop by the rules above).
+
 Added 10 December 2026, while phase 4 ran. The pipeline's own test (`--study phase4`) scores `keepall`, `bc-cap`,
 `bc-discard-cap` and `aqi-ctrl-cap` of Y1_careless and `bc-cap` of Y2_careful: 60 runs. `--study phase4-all` scores
 the end checkpoint of every arm of the five main campaigns (Y1_careless, Y2_careful, Y3_no_imitation, Y4_mask,

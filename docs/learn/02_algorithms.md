@@ -110,7 +110,9 @@ in the target, and to the line that makes the actor objective use the mean.
 
 **Your results:** plain HIL-SERL (`hilserl`, 2 critics) is the reference.
 It reaches ~84–87% autonomous SR on the cuboid ruler, with low operator
-dependency (ICC ≈ 0–0.03; RQ3/RQ4 logs).
+dependency in the ensemble campaigns (ICC ≈ 0–0.03; RQ3/RQ4 logs). In the
+dependency campaigns it depended on the operator in three of five
+configurations (ICC 0.60–0.99; update of 7 Dec, see part 07 § 2.1).
 
 **Check yourself:** why are interventions put in the **demo** buffer, and
 what fraction of each batch comes from it?

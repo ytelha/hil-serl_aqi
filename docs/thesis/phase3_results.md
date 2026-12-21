@@ -30,7 +30,7 @@
 > 88–100 % to 10–26 % on training's own starts (72 of 72 runs); the policies without imitation stay at 100 %. The
 > training starts cost nothing with the most likely action. So randomness, not the ruler's poses, explains § 4's gap.
 
-*Analysed 2026-12-01. Contains unpublished results: keep local. Specification (fixed before the runs):
+*Analysed 2026-12-01. Specification (fixed before the runs):
 [`../extension_phase3.md`](../extension_phase3.md); reasons and reading table:
 [`extension_study_plan.md`](extension_study_plan.md) § 0 and § 6. Data:
 `results/second_machine/2026-11_phase3/` (original archive and SHA-256 in `results/_received/`).*

@@ -6,6 +6,24 @@ the line of code; change it confidently; and defend it in front of
 examiners. Along the way you learn the libraries, programming ideas and
 Python features you'll keep using after the thesis.
 
+> **New 2026-12-20: phase 4, the last campaign, is analysed:** [07 § 2.7](07_whats_new_since_september.md) and
+> [`thesis/phase4_results.md`](../thesis/phase4_results.md). The temperature limit works, asking beats random
+> requests at the same operator time and saves 37 % of the operator's steps, the full method saves 37 % and learns
+> faster, and without imitation no filter helps.
+>
+> **New 2026-12-10: [09 — Questions and answers, 5–10 December](09_questions_and_answers_dec_2026.md).** Every
+> technical question of those days, answered and re-checked against the code and the runs: mean vs sampled actions
+> and SAC's exploration; how imitation, the ensembles, UTD, the Bernoulli mask, the geometric signal, asking and E2HiL
+> are implemented; how success, the evaluation, the final policy and convergence are measured (with the alternative
+> rules recomputed on the hex study and what the literature does); why HIL-SERL's intervention rate stays above zero;
+> the last campaign; and the decisions still open.
+>
+> **Corrected 2026-12-07: the teacher dependency** ([07 § 2.1](07_whats_new_since_september.md) and § 4). In the
+> campaign with ICC 0.99, only the demonstrations came from the policy oracle. Every takeover came from the geometric
+> oracle, and the campaign also drew different operators (a noisier novice) and could stop earlier than the geometric
+> one. So why its dependency is wider is not known. On the old platform the dependency is significant in three of
+> five configurations, not everywhere. The thesis, the docs and all three decks say so now. New question in 07 § 6.
+>
 > **New 2026-12-01:** phase 3 is analysed: [07 § 2.6](07_whats_new_since_september.md) and
 > [`thesis/phase3_results.md`](../thesis/phase3_results.md). It also corrects two statements in part 08: the fixed
 > update ratio is 1.00–1.06, not exactly 1, and the ruler's deterministic policy can hide a collapse in training.

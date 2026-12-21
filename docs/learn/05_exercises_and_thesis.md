@@ -115,8 +115,9 @@ The workflow for every change:
 > **Update 2026-11-10.** The story below is from September.
 > - **Results now in one line each** (details in [part 07](07_whats_new_since_september.md) §2 and §4, the scores in
 >   [part 06](06_quality_scores.md)):
->   - **The teacher matters:** on the old stack, with novices and policy-oracle demonstrations. With experts and
->     intermediates on the new stack there is no teacher effect.
+>   - **The teacher matters:** on the old stack, with novices, in three of five configurations (widest with
+>     policy-oracle demonstrations; that campaign also differed in its operators and stop test, corrected 7 Dec).
+>     With experts and intermediates on the new stack there is no teacher effect.
 >   - **Ensembles learn as well as HIL-SERL, and faster:** any number of critics. On the new stack none of the four
 >     changes of the fix is needed.
 >   - **Asking:** asking more often beat the operator's own judgement and HIL-SERL within one campaign on the old

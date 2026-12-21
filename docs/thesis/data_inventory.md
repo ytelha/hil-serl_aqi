@@ -168,6 +168,38 @@ scored with its most likely action and with sampled actions, from the ruler's 9 
 | Original archive | `results/_received/sampled_ruler_20261201_1806.tgz` (SHA-256 `4c5b567f…7e23b4` in `SHA256SUMS.txt`) | — |
 | Unpacked test | `results/second_machine/2026-12_sampled_ruler/` (`runs/sampled_ruler/`: `scores/`, `recorded/`, `STATUS.md`, logs; `results/sampled_ruler/`: `SAMPLED_RULER_REPORT.md`, `sampled_ruler.json`, `sampled_ruler_runs.json`); my recomputation in `analysis/sampled_ruler_check.json` (`results/analysis/scripts/sampled_ruler_check.py`); figure `figures/sampled_ruler.png` (`sampled_ruler_figure.py`) | [sampled_ruler_results.md](sampled_ruler_results.md); `phase3_results.md` § 4 (randomness, not the starts); the decision on the reserve runs |
 
+## 3h. Second training machine, 7–20 Dec 2026: extension study, phase 4, the last campaign (received 20 Dec)
+
+The temperature limit, the operator-time controller, learning without imitation and the critic ensemble (spec
+`docs/extension_phase4.md`, commit `ee8cf91`, clean tree). The campaigns are `Y_smoke` (8 runs), `Y1_careless` (84),
+`Y2_careful` (12), `Y3_no_imitation` (72), `Y4_mask` (48) and `Y5_update_rate` (84). They use phase 3's operators,
+demonstrations and ruler (byte-identical). The sampled-action test ran on Y1's and Y2's end checkpoints. All 300 main
+runs are valid. Results: [phase4_results.md](phase4_results.md).
+
+| dataset | stored in | contents | supports |
+|---|---|---|---|
+| Original archive | `results/_received/phase4_results_20261220_0217.tgz` (SHA-256 `6cc888ff…dee8ab888` in `SHA256SUMS.txt`) | as received; 7 693 members, 1.43 GB; data only, no weights or demonstrations | — |
+| Results | `results/second_machine/2026-12_phase4/` | `RUN_STATUS.md`, `PHASE4_REPORT.md` (lacks phase 3), `phase4_runs.csv`, per campaign `checkpoints/` (logs, no weights), `eval_runs/` (ruler, the critics' bias in `cell.json`), `aqi_logs/`, `logs/`, `operators/`, `inputs_from.json` (input hashes), `diverged/` (three first attempts); `Y_smoke/SMOKE.md`; `sampled/` (sampled-action test) | `docs/thesis/phase4_results.md` |
+| Reading note | `…/2026-12_phase4/READ_FIRST.md` | what the machine's report lacks and what to use instead | — |
+| Analysis | `…/2026-12_phase4/analysis/` | `official_with_phase3/` (the official script rerun with phase 3 attached: use this report), `phase4_full_analysis.{md,json}` and `phase4_full_runs.csv` (independent check, `results/analysis/scripts/phase4_full_analysis.py`) | `phase4_results.md` §§ 2–6; graphs `figures/curves/P4-a` … `P4-i`; run records via `run_tables.py` (campaigns `P4`, `YS`) |
+| Analysis with every arm's sampled scores | `…/2026-12_phase4/analysis/official_with_phase3_sampled_all/` | the official script rerun with `--sampled` pointing at § 3i (21 Dec): same contrasts and run table, the sampled section lists all 25 arms | `phase4_results.md` § 4 |
+| **Still only on the second machine** | `runs/phase4/` there | each run's checkpoints (weights); the sampled-action scoring of every arm used them on 20–21 Dec (§ 3i) | **keep until the thesis is submitted** |
+
+## 3i. Sampled-action scoring of every phase-4 arm (ran 20–21 Dec 2026, 22:59–01:00; received 21 Dec)
+
+The end checkpoint of all 300 phase-4 runs (25 arms), each scored with its most likely action and with sampled
+actions, from the ruler's 9 poses and from 12 training starts: 12 600 trials, no training (spec `docs/sampled_ruler.md`,
+"Every arm of phase 4"; commit `77f0eb9`, prompt `handoff/phase4/PROMPT_sampled_all.md`). The 60 runs the pipeline had
+scored on 10 Dec were kept unchanged, 240 were new. Exit 0, all 600 scorings valid. Only the archive arrived here: its
+`.sha256` from the second machine and `sampled_all_SUMMARY.txt` stayed in that machine's Downloads folder, so the hash
+below is the one computed on receipt. Results: [phase4_results.md](phase4_results.md) § 4.
+
+| dataset | stored in | contents | supports |
+|---|---|---|---|
+| Original archive | `results/_received/sampled_all_20261221_0100.tgz` (SHA-256 `15f5ea33…b5f4c8f2` in `SHA256SUMS.txt`) | as received; 4 230 members, 1 MB; scores only, no weights | — |
+| Unpacked scoring | `results/second_machine/2026-12_phase4_sampled_all/` | `runs/phase4_sampled_all/`: `scores/<campaign>/<run>/<mode>/` (`trials.jsonl`, `cell.json`), `recorded/`, `grid_*.json`, `jobs.json`, `source.json`, `STATUS.md`, `tests.out`, logs; `results/phase4/sampled_all/`: `SAMPLED_RULER_REPORT.md`, `sampled_ruler.json`, `sampled_ruler_runs.json` | `phase4_results.md` § 4; thesis § 6.8 |
+| My recomputation | `…/2026-12_phase4_sampled_all/analysis/sampled_all_check.json` (`results/analysis/scripts/sampled_all_check.py`) | every number of the machine's report, recounted from the trials; the recorded scores against the local phase-4 copy (300 of 300 equal) | `phase4_results.md` § 4 |
+
 ## 4. RWTH cluster (CLAIX)
 
 | dataset | stored in | supports |
@@ -186,10 +218,13 @@ Scripts and their saved outputs are in `results/analysis/scripts/` and `results/
 | `careful_control_analysis.py` | careful − careless keep-everything, careful − perfect filter, ICC | `docs/thesis/careful_control_results.md`, thesis ch. 6 RQ4 |
 | `run_tables.py`: steps to convergence (1 Dec) | for every run, arm and comparison of every campaign; records: `results/analysis/outputs/steps_to_convergence_runs.csv` (one row per run record) and `steps_to_convergence_contrasts.csv` | `docs/thesis/steps_to_convergence.md`, every results document |
 | `verify_steps_to_convergence.py` | recalculates these records from the raw files without `run_tables.py` (1 Dec: 1 576 run records and 130 comparisons, no difference) | check only |
-| `learning_curves.py` (1 Dec; needs matplotlib, so run it with `python -E -P -X utf8`) | 52 learning-curve graphs from the raw runs: `docs/thesis/figures/curves/` (PNG, PDF, `index.json`), copies in `presentation_bundle/figures/curves/`, the plotted numbers in `results/analysis/outputs/curves/*.csv`, and the thesis graphs in `thesis/figures/plots/curves_*.pdf`. Afterwards run `run_tables.py`, which puts the graphs into the results documents | `docs/thesis/learning_curves.md`, every results document, thesis ch. 6 (figures 6.2, 6.3 and 6.5–6.10) |
-| `verify_thesis_hex.py` (1 Dec) | compares the hex-study tables of the thesis and the convergence columns of two older tables, cell by cell, with the raw runs, and the score table with the saved audits (1 Dec: 346 values, no difference; it finds deliberately wrong numbers) | check only |
+| `learning_curves.py` (1 Dec; needs matplotlib, so run it with `python -E -P -X utf8`) | 62 learning-curve graphs from the raw runs (since 20 Dec, with phase 4's `P4-a` … `P4-i`; render with `--no-thesis` to leave the thesis graphs alone): `docs/thesis/figures/curves/` (PNG, PDF, `index.json`), copies in `presentation_bundle/figures/curves/`, the plotted numbers in `results/analysis/outputs/curves/*.csv`, and the thesis graphs in `thesis/figures/plots/curves_*.pdf`. Afterwards run `run_tables.py`, which puts the graphs into the results documents | `docs/thesis/learning_curves.md`, every results document, thesis ch. 6 (figures 6.2, 6.3 and 6.5–6.10) |
+| `verify_thesis_hex.py` (1 Dec; updated 21 Dec) | compares the hex-study tables of the thesis and the convergence columns of two older tables, cell by cell, with the raw runs, and the score table with the saved audits; since 21 Dec also the hex-study columns of the five-row AQI table and the ranges in "Two pictures of the same runs" (21 Dec: 310 values, no difference; it finds deliberately wrong numbers) | check only |
+| `verify_thesis_phase4.py` (21 Dec; `python -I -X utf8 … [repo]`, seconds) | the follow-up study's numbers in chapters 6 and 7: every cell of the planned-comparisons table (difference, pairs, Holm p, bold), the follow-up columns of the AQI table and the numbers in the paragraphs on validity, critic updates, bias, mask, asking, grading, AQI, the temperature limit and the sampled-action test, from the official analysis, `phase4_full_analysis` and the two sampled-action checks (21 Dec: 285 values, no difference; it finds deliberately wrong numbers). Not checked: steps to convergence, the cuboid pilot, the linear model of the early help | check only |
 | `phase3_audit_by_arm.py`, `score_audit_cuboid_by_arm.py` (1 Dec; run with `python -E -P -X utf8`) | the behavioural score's AUROC within a run, arm by arm (unchanged audit script): hex peg → `…/2026-11_phase3/analysis/phase3_audit_by_arm.{json,md}` (also before and after step 8 000, and what the filters dropped); cuboid → `results/analysis/outputs/score_audit_cuboid_by_arm.csv` | `phase3_results.md` § 3, thesis § 6.6 and § 6.7 |
 | `extension_0_2_analysis.py` | NaN census (learner logs), phase-0 rerun noise, imitation contrasts (phase 1), hex pilots, final study without the diverged runs | `docs/thesis/extension_0_2_results.md`, thesis ch. 6 RQ1, RQ4, RQ5 |
+| `phase4_full_analysis.py` (20 Dec; `python -I -X utf8 … <phase4> <phase3> <out>`, about 2.5 min) | independent check of phase 4 (imports nothing from `examples/`): ruler recount from the trials, one grid, command lines per arm, the limit, update rate and mask, all 48 pre-registered contrasts and about 33 exploratory ones, operator steps by window, takeover triggers, unaided success, the critics' bias | `docs/thesis/phase4_results.md` |
+| `sampled_all_check.py` (21 Dec; `python -I -X utf8 … <unpacked scoring> <phase4> <out.json>`, seconds) | independent check of the sampled-action scoring of every phase-4 arm (imports nothing from `examples/`): the four conditions per run and arm, the effects with exact Wilcoxon p, the repeat of the recorded ruler scores, the recorded scores against the local phase-4 copy, one set of training starts, Holm over the 25 arms, the steps per success by tier | `docs/thesis/phase4_results.md` § 4 |
 | `recompute_no_novice.py` | results for experts and intermediates (ICC, sign tests, convergence, help) from each campaign's `dependency.json` | deck pages 20–23, backup 39 |
 | `ei_details.py` | worst operators, paired help | page 23 notes, backup 39 |
 | `careless_cells.py` | discard vs re-weight, perfect filter, keep-all | page 26, backups 47, 49 |
@@ -222,9 +257,9 @@ Scripts and their saved outputs are in `results/analysis/scripts/` and `results/
 python examples/inconsistent_operator_audit.py --log_root <folder with the 24 exp*/int* runs of two_arm_confirm_new/aqi_logs> --out <dir>
 ```
 
-## 5b. The summary-of-findings deck (6 Dec 2026)
+## 5b. The summary-of-findings deck (6 Dec 2026, revised 8 Dec 2026, edited by the user 9 Dec 2026, revised 16, 17 and 21 Dec 2026)
 
-The deck covers everything learned from September to 6 Dec in 73 slides in the WZL template:
+The deck covers everything learned from September to 20 Dec in 74 visible slides in the WZL template, plus a hidden appendix of 27 slides with the results per operator tier (101 in the file; 69 before the user's edits of 9 Dec, 64 until the score table was added on 10 Dec, 65 until 16 Dec; the user then removed the last-campaign slide, and the revision of 16 Dec added two, the one of 17 Dec the per-tier overview and the appendix, the one of 21 Dec the follow-up study's seven slides and seven per-tier pages):
 - operator dependency;
 - the critic ensemble;
 - asking for help;
@@ -233,78 +268,96 @@ The deck covers everything learned from September to 6 Dec in 73 slides in the W
 - what the evaluation does not show;
 - a table of each method in each setting.
 
-Every result slide carries the graph, a setting card and a result card. Verdicts (better, no change, worse, mixed or open) are given only to the thesis's own changes and their configurations: the critic ensemble (warm start, K, M, update ratio), asking for help (gate, rate) and grading (scores, filters, imitation), and AQI as their combination. Everything else carries a neutral grey finding tag instead, such as DEPENDENT, INVERTED, NO EFFECT or BLIND SPOT: operator dependency, the validity of a score, the cost of a careless operator, the platforms, the published baselines E2HiL and HiRIL, and the evaluation (rule of 7 Dec 2026). In the table of each method in each setting, these cells are dark grey. Background slides carry a context tag. Original-platform slides have a grey setting header and are never pooled with the revised platform. Phase 4 is not in the deck: it had not run on 6 Dec.
+Every result slide carries the graph, a setting card and a result card. Verdicts (better, no change, worse, mixed or open) are given only to the thesis's own changes and their configurations: the critic ensemble (warm start, K, M, UTD), asking for help (gate, rate) and grading (scores, filters, imitation), and AQI as their combination. Everything else carries a neutral grey finding tag instead, such as DEPENDENT, DEPENDS, NO EFFECT or BLIND SPOT: operator dependency, the validity of a score, the cost of a careless operator, the platforms, the published baselines E2HiL and HiRIL, and the evaluation (rule of 7 Dec 2026). In the table of each method in each setting, these cells are dark grey. Background slides carry a context tag. Original-platform slides have a grey setting header and are never pooled with the revised platform. Phase 4, the follow-up study, was added on 21 Dec (see below).
+
+**Revision of 8 Dec 2026**, after the user's comments in the PDF of the first version (that commented PDF is kept unchanged, `presentation_bundle/output/AQI-HIL-SERL_Summary_of_findings.pdf`; the build of 7 Dec is in `_summary/backup_2026-12-07/`):
+- The ensemble is called "modified", never "fixed": the ensemble ablation showed that the first ensemble already matches HIL-SERL and the modifications change nothing at the end. The first ensemble results of the original platform (two slides) and the critics' comparison as a replay priority and as a score (three slides) were removed. Only the ensemble ablation and the later ensemble experiments remain.
+- Operator dependency is judged DEPENDENT everywhere: where success is equal (revised cuboid), the dependency shows in training time and operator effort. A new slide shows how one intermediate seed at 48 % sets the ICC with pre-training to 0.
+- Asking is judged by task and threshold (DEPENDS in the overview). The rolling stop rule, the operator-time controller and "original" are spelled out on the slides.
+- A new slide shows how a score enters learning (correction buffer, discard, re-weight priority and the imitation loss). The scores slide gives every formula.
+- Grading without imitation on the cuboid is judged BETTER in the comprehensive study (AULC +3.9 to +5.2, n.s.; computed for the slide, exploratory). The comprehensive study discarded the lowest 20 %, not 40 % (`B_quality.yaml`, `quality_drop_fraction 0.2`); the first version said 40 %.
+- The perfect-score slide shows experts and intermediates only (novices are on the novice-test slide): operator steps −65 % (10 of 12 pairs, p 0.039), computed for the slide.
+- Everything about the sampled-action test was removed, including its slide.
+
+**The user's edits of 9 Dec 2026.** From 8 Dec on, the user edits the pptx in PowerPoint. Before every revision the user's current version is copied to `presentation_bundle/output/_user_versions/` (dated), and changes are made in that version, never by rebuilding over it. The user deleted five slides: the critics' disagreement as a jam detector, the perfect score with imitation, the novice test, the score with and without imitation, and careless corrections on the hex peg without imitation. The user also removed the blind-spot card of the overview, the context bar of the setup slide, three statistics lines of the measures slide, the conclusion bar of the first dependency slide, and the setting, result and controller footnote of the hex timing slide (its graph moved to the middle). Changed texts: the overview table, three conclusion bars, one title and the scores slide. On 9 Dec the ensemble of every asking slide was spelled out (pages 27, 28, 30), page 28 says that the operator takes over only when asked, and page 30 gives the operator steps as a median (−19 %). The generator carries all of this: a rebuild gives the user's deck (same text, notes and positions); the deleted slides stay in the code behind `SHOW_REMOVED = False` in `deck.py`. The generator before these changes is in `_summary/backup_2026-12-09_generator/`.
+
+**UTD and the geometric signal (9 Dec 2026, at the user's request).** Every setting card names the UTD of its runs (critic gradient updates per environment step; one learner step = 2 critic updates + 1 actor update): 2 on the revised platform, about 0.9 to 1.3 on the original platform, whose asynchronous learner made 0.44 to 0.66 learner steps per environment step (measured per campaign; not fixed); the notes' Settings line explains it. "Operator decides" became "geometric signal" on slides, notes and graph legends: the synthetic operator takes over when its geometric risk signal fires (setup slide 6 and its notes give the channels and thresholds), and in asking arms the robot's request replaces that signal. The "update-ratio pilot" is now the "UTD pilot". The overview table (slide 59) and the register carry no UTD (no room). Generator before this change: `_summary/backup_2026-12-09b_before_utd/`.
+
+**Score use specified (10 Dec 2026, at the user's request).** Every grading and AQI slide now says which score an arm used, whether it discards or re-weights, and whether it imitates, AQI included. A new slide 38 lists this per study, verified in the campaign configs: on the original platform the perfect score (simulator truth) re-weighted replay and weighted imitation, with the hard filters (failed episodes, force-limit breaches); the comprehensive study discarded 20 % or re-weighted, without imitation; the final study discarded 40 %, with no re-weighting and no imitation, also in AQI (asks 15 % + discard 40 %); the imitation campaign and the hex study imitated (0.1, equal weights) and discarded 40 %, the hex study's AQI included (asks 15 % + imitate + discard). No AQI arm of the revised platform re-weights. Slides from 38 on moved down by one; the tables below use the new numbers. The doubled "How to read" in 25 notes was fixed, the overview title says five findings (five cards). Generator before this change: `_summary/backup_2026-12-10_before_grading_spec/`.
+
+**Explanations, per-tier results and checkpoints (16 Dec 2026, at the user's request and after the user's 11 comments in the pptx).** The user's changes since 10 Dec were kept: the last-campaign slide removed, the overview table's fourth answer, the conclusion bar of the first asking slide, the title of the score table, one line less on the careless-operator slide, two table heights, and the 11 comments. Added: slide 8, how training success and evaluation success are calculated; slide 39, the four ways a score can act (hard filter, discard, re-weight, imitation) on five example takeovers; the meaning of every number on the overview cards and a card "How to read the numbers"; "(robot time)" and "(human effort)" in the overview table; the two kinds of success on the ladder slide; why requests are held (slow operators answered too few 10-step requests: experts about 77 %, intermediates 47 %, novices 2–9 %). Every learning-curve graph marks the evaluated checkpoints with dots. The speaker notes of every slide explain it in plain words, explain each result line, give the numbers per operator tier, define the names and measures on the slide and link the documents (links work while the deck stays in `presentation_bundle/output/`). The per-tier graphs are a separate file (see the table). The 2 × 2 card of the final study now says that the interaction is the full difference of the differences, as computed, not a half-sum. "Not started" became "running" for the last campaign. Page numbers in the dated paragraphs are those of their day. The user's version before this revision: `_user_versions/AQI-HIL-SERL_Summary_of_findings_user_2026-12-16_2226.pptx`.
+
+**Per-tier appendix and overview (17 Dec 2026, at the user's request).** The per-tier pages moved from the separate file into the deck as a hidden appendix (slides 68–87: contents, then one page per averaged graph). The slideshow skips them. A grey "Per tier →" button at the top right of each of the 19 averaged graphs jumps to its page, and "← Back to page N" returns. A new visible slide 63, "Does the average hide a tier?" (`g_tier_overview`, numbers in `gen/tier_overview.json`), shows eight main results over all runs and per tier: all point the same way in every tier. The two results without an overall effect are in its notes. From slide 63 on, every page is one higher than on 16 Dec. The PDF is exported from a copy with the hidden slides unhidden, because PowerPoint leaves hidden slides out of a PDF and drops the links to them. There the appendix prints at the end and the 40 buttons are page links. The user's version before this revision: `_user_versions/AQI-HIL-SERL_Summary_of_findings_2026-12-16_2332_before_tier_appendix.pptx`.
+
+**The follow-up study (21 Dec 2026, at the user's request).** The follow-up study (phase 4, 300 runs, 7–20 Dec) is in the deck: seven new learning-curve slides, each with a per-tier page in the appendix. Slide 25: more critic updates on the hex peg, UTD 2 to 20 (MIXED: the ensemble leads up to UTD 10, two critics catch up at 20). 26: the ensemble's data mask (NO CHANGE). 37: operator time held at 25 % by the controller; asking beats random requests (+16.5 AULC) and saves 37 % of the operator steps (BETTER). 51: graded imitation with the temperature limit (+4.9, n.s.; BETTER). 52: grading without imitation on the hex peg, every filter including the perfect one (NO CHANGE). 60: AQI with the controller, with and without imitation (−37 % operator steps; BETTER). 66: the temperature limit lifts the imitating robots' training success without help from 1–3 % to 30–43 % (BETTER). Updated: the overview cards and the five answers (slides 3–4), the timeline (about 1 700 runs, the follow-up study as its last stage), the verdict of the hex timing slide (OPEN → MIXED: the rate failed, and held at 25 % asking saved operator time), the gate table, the score table, the four section summaries (rows of the follow-up study instead of the open rows), the table of each method in each setting (new rows for the temperature limit and the UTD; no "open" cells left), the open questions (three points settled, four mechanisms open) and the register. The notes, explanations and glossary (temperature limit, outcome filter, follow-up study) cover every new slide and link [phase4_results.md](phase4_results.md). The sampled-action results stay out of the deck (the user's rule of 8 Dec). The new build was merged into the user's deck shape by shape: shapes that neither the user nor the generator changed are the user's, byte for byte; replaced shapes keep the user's ids, so the 8 comment threads keep their anchors. From slide 25 on, pages moved by up to 13; the tables below use the numbers of 21 Dec. The user's version before this revision: `_user_versions/AQI-HIL-SERL_Summary_of_findings_2026-12-21_1248_before_follow_up.pptx`; the generator before it: `_summary/backup_2026-12-21_before_follow_up/`.
 
 | what | where |
 |---|---|
-| deck | `presentation_bundle/output/AQI-HIL-SERL_Summary_of_findings.pptx` (local, never pushed) |
-| PDF copy | `presentation_bundle/output/AQI-HIL-SERL_Summary_of_findings.pdf` |
-| speaker notes | `presentation_bundle/output/AQI-HIL-SERL_Summary_of_findings_speaker_notes.md`. For each slide: what is compared, the settings, how to read it, the result, the limits |
-| generator | `presentation_bundle/output/_summary/`: `make_figs.py`, `deck.py`, `part1.py`–`part3.py`, `build_summary.py` (see below) |
+| deck | `presentation_bundle/output/AQI-HIL-SERL_Summary_of_findings.pptx` (the user's working file; local, never pushed). Earlier user versions: `presentation_bundle/output/_user_versions/` |
+| PDF copy | `presentation_bundle/output/AQI-HIL-SERL_Summary_of_findings_revised_2026-12-21.pdf` (101 pages, the appendix at the end, made from the user's deck; the PDFs of 16 and 17 Dec are superseded; the PDFs of 8, 9 and 10 Dec are superseded; the first version's PDF, with the user's comments, is kept unchanged next to it) |
+| speaker notes | `presentation_bundle/output/AQI-HIL-SERL_Summary_of_findings_speaker_notes.md`. For each slide: what is compared, the settings, how to read it, the result, the limits; since 16 Dec also a plain explanation, every result line explained, the per-tier numbers, the names and measures on the slide, and clickable sources |
+| per-tier pages | hidden appendix of the deck, slides 75–101 (a contents page, then one page per averaged learning-curve graph, split by operator tier, with a table per tier). The separate file of 16 Dec (`…_per_tier.pptx` and `.pdf`) is superseded; `build_summary.py --companion` still builds it. The main slides' notes name the page |
+| generator | `presentation_bundle/output/_summary/`: `make_figs.py`, `deck.py`, `part1.py`–`part4.py`, `notes_explain.py`, `notes_more.py`, `build_summary.py` (see below) |
 
 The generator files:
-- `make_figs.py` writes the graphs to `gen/*.png`. It also writes `gen/runs.json`, which lists the runs, operators and seeds behind every curve.
+- `make_figs.py` writes the graphs to `gen/*.png`. It also writes `gen/runs.json`, which lists the runs, operators and seeds behind every curve, and `gen/tiers.json` with the per-tier graphs' numbers (`gen/t_*.png`).
 - `deck.py` holds the slide building blocks.
-- `part1.py`–`part3.py` build the sections.
-- `build_summary.py` builds the deck and writes the notes file. It also checks for campaign IDs, RQ numbers, "logged", over-long titles and slides without notes.
+- `part1.py`–`part3.py` build the sections; `part4.py` builds the per-tier pages.
+- `notes_explain.py` holds the plain explanation of every slide and of each result line; `notes_more.py` adds it to the notes, with the per-tier lines, the glossary of names and measures, and the source links.
+- `build_summary.py` builds the deck and writes the notes file. It also checks for campaign IDs, RQ numbers, "logged", over-long titles and slides without notes. It refuses to write over an existing deck unless `--overwrite` is given: build into a new file and compare it with the user's deck first.
 
 To rebuild, run these from `presentation_bundle/output/_summary`. Matplotlib is a user install, so don't use `-I`. `make_figs.py graphs` redraws only the bar and dot graphs.
 
 ```bash
 python -E -P -X utf8 make_figs.py
-python -E -P -X utf8 build_summary.py
+python -E -P -X utf8 build_summary.py <new file>.pptx
 ```
 
 **Where each graph's numbers come from.**
 - **Learning curves (`c_*`)** are drawn from the raw runs by the thesis's own code, `results/analysis/scripts/learning_curves.py`. They use the same data and rules as `figures/curves/` (mean ± 1 SD over the runs; a stopped run keeps its last value). Only the size and type are larger.
 - **Other graphs (`g_*`)** take their numbers from thesis ch. 6 and from the documents named in the tables below.
 - **Text-only slides** take their numbers from the same documents and thesis ch. 6–7:
-  - the overview (slides 3–7);
-  - the section summaries (16, 25, 36, 53, 62, 66);
-  - the table of each method in each setting (68);
-  - the open questions (70);
-  - the campaign register (72–73).
-- **The last-campaign slide (69)** follows [../extension_phase4.md](../extension_phase4.md).
+  - the overview and setup (slides 3–8; slide 8 shows how training success and evaluation success are calculated);
+  - the section summaries (18, 27, 38, 53, 63);
+  - the four explanation slides of grading (40–43; slide 42 sketches the four ways a score can act: hard filter, discard, re-weight, imitation; slide 43, which study used which score and how, comes from the campaign configs in `examples/campaigns/`);
+  - the table of each method in each setting (69);
+  - the open questions (71);
+  - the campaign register (73–74).
+- **The last-campaign slide**, which followed [../extension_phase4.md](../extension_phase4.md), was removed by the user between 10 and 16 Dec.
 
 Learning curves (`c_*`):
 
 | slides | campaign | run folders in `results/` | results document |
 |---|---|---|---|
-| 10 | dependency with policy-oracle demonstrations (takeovers by the geometric oracle) | `first_machine/campaigns/po_rq1_campaign/` | thesis § 6.1 |
-| 12 | ladder | `first_machine/campaigns/synthetic_suite/L0_original` … `L5_full` | [first_machine_novice_test_and_ladder.md](first_machine_novice_test_and_ladder.md) |
-| 13, 22, 32, 46, 55 | final study | `second_machine/2026-11_final_study/final/F1_hard`, `F2_standard` | [final_study_results.md](final_study_results.md), corrected in [extension_0_2_results.md](extension_0_2_results.md) (two NaN runs) |
-| 14 | hex pilot, wider start | `second_machine/2026-11_extension_0-2/extension/P4_hexwide/` | [extension_0_2_results.md](extension_0_2_results.md) |
-| 18, 40 | structural ablation (first ensemble, critics' score) | `first_machine/campaigns/rq3_plain_logged_quality/` | [rq4_ensemble_convergence_and_qa_log.md](rq4_ensemble_convergence_and_qa_log.md), thesis § 6.2 |
-| 19 | fixed ensemble vs HIL-SERL | `first_machine/campaigns/rq4_ensemble_convergence/` | the same |
-| 20 | ensemble-fix ablation | `first_machine/2026-11_ensemble_fix_ablation/` | [ensemble_fix_ablation_results.md](ensemble_fix_ablation_results.md) |
-| 21, 31 | comprehensive study A | `second_machine/2026-11_comprehensive_study/A_consistent/` | [comprehensive_study_results.md](comprehensive_study_results.md) |
-| 43, 60 | comprehensive study B | `second_machine/2026-11_comprehensive_study/B_quality/` | the same |
-| 24 | update-ratio pilot | `second_machine/2026-12_utd_pilot/U1_main/` | [utd_pilot_results.md](utd_pilot_results.md) |
-| 29 | first asking experiment | `first_machine/campaigns/active_effect/` | thesis § 6.5 |
-| 30 | asking rate | `first_machine/campaigns/active_ratematch/` | [first_machine_asking_rate_results_and_qa_log.md](first_machine_asking_rate_results_and_qa_log.md) |
-| 44 | perfect score | `first_machine/campaigns/aqi_oracle_quality/` | [aqi_oracle_quality_results_and_qa_log.md](aqi_oracle_quality_results_and_qa_log.md) |
+| 12 | dependency with policy-oracle demonstrations (takeovers by the geometric oracle) | `first_machine/campaigns/po_rq1_campaign/` | thesis § 6.1 |
+| 14 | ladder | `first_machine/campaigns/synthetic_suite/L0_original` … `L5_full` | [first_machine_novice_test_and_ladder.md](first_machine_novice_test_and_ladder.md) |
+| 15, 22, 33, 46, 55 | final study | `second_machine/2026-11_final_study/final/F1_hard`, `F2_standard` | [final_study_results.md](final_study_results.md), corrected in [extension_0_2_results.md](extension_0_2_results.md) (two NaN runs) |
+| 16 | hex pilot, wider start | `second_machine/2026-11_extension_0-2/extension/P4_hexwide/` | [extension_0_2_results.md](extension_0_2_results.md) |
+| 20 | ensemble ablation | `first_machine/2026-11_ensemble_fix_ablation/` | [ensemble_fix_ablation_results.md](ensemble_fix_ablation_results.md) |
+| 21, 32 | comprehensive study A | `second_machine/2026-11_comprehensive_study/A_consistent/` | [comprehensive_study_results.md](comprehensive_study_results.md) |
+| 45, 61 | comprehensive study B | `second_machine/2026-11_comprehensive_study/B_quality/` | the same; the AULC of slide 45 was computed for the slide |
+| 24 | UTD pilot | `second_machine/2026-12_utd_pilot/U1_main/` | [utd_pilot_results.md](utd_pilot_results.md) |
+| 30 | first asking experiment | `first_machine/campaigns/active_effect/` | thesis § 6.5 |
+| 31 | asking rate | `first_machine/campaigns/active_ratematch/` | [first_machine_asking_rate_results_and_qa_log.md](first_machine_asking_rate_results_and_qa_log.md) |
 | 47 | careful-operator control | the final study's folders + `second_machine/2026-11_careful_control/final_careful/F3_careful_hard`, `F4_careful_standard` | [careful_control_results.md](careful_control_results.md) |
 | 48, 49 | imitation twins | `F2_standard` + `second_machine/2026-11_extension_0-2/final_twins/F4_careful_standard`, `F5_bc_standard`, `F6_bc_careful_standard` | [extension_0_2_results.md](extension_0_2_results.md) |
-| 23, 34, 50, 52, 58, 61, 64 | hex study | `second_machine/2026-11_phase3/X1_careless`, `X2_careful` | [phase3_results.md](phase3_results.md) |
+| 23, 35, 50, 58, 62, 65 | hex study | `second_machine/2026-11_phase3/X1_careless`, `X2_careful` | [phase3_results.md](phase3_results.md) |
+| 25, 26, 37, 51, 52, 60, 66 | follow-up study (slide 66 also the hex study's two imitation arms) | `second_machine/2026-12_phase4/Y1_careless`, `Y2_careful`, `Y3_no_imitation`, `Y4_mask`, `Y5_update_rate` (66 also `2026-11_phase3/X1_careless`) | [phase4_results.md](phase4_results.md) |
 
 Other graphs (`g_*`) and figures:
 
 | slide | graph | numbers from |
 |---|---|---|
-| 9 | `g_tiers`: success per tier, original platform | `first_machine/campaign_reports/rq1_geometric/`, `rq1_policy_oracle/`; thesis fig. 6.1 |
-| 11 | `g_ladder`: steps to the first success without help | [first_machine_novice_test_and_ladder.md](first_machine_novice_test_and_ladder.md) |
-| 15 | `g_hex_tiers`: AULC of experts and intermediates | [phase3_results.md](phase3_results.md) |
-| 28 | `g_sigma`: AUROC of the critics' disagreement | [first_machine_asking_rate_results_and_qa_log.md](first_machine_asking_rate_results_and_qa_log.md) |
-| 33 | `g_rate`: success against operator time | thesis fig. 6.4 |
-| 35 | `g_hex_timing`: insertions per 100 operator steps | [hex_asking_offline.md](hex_asking_offline.md) |
-| 39 | `g_cf`: AUROC of the critics' comparison | [rq4_ensemble_convergence_and_qa_log.md](rq4_ensemble_convergence_and_qa_log.md) (0.18), [first_machine_grading_and_asking_results_and_qa_log.md](first_machine_full_history/first_machine_grading_and_asking_results_and_qa_log.md) (0.19), `ratematch_audit_ei.py` (0.15), [../counterfactual_score_study.md](../counterfactual_score_study.md) (five variants), the comprehensive and final studies (0.47) |
-| 41 | `g_leak`: timing leakage of the behavioural score | [first_machine_synthesis.md](first_machine_full_history/first_machine_synthesis.md), [inconsistent_operator_results_and_qa_log.md](inconsistent_operator_results_and_qa_log.md) |
-| 42 | `g_scores`: AUROC of six scores against the careless label | `results/analysis/outputs/audit_ei/` (`audit_compare.py`), [comprehensive_study_results.md](comprehensive_study_results.md) § 4, [final_study_results.md](final_study_results.md) |
-| 45 | `g_novice`: the novice test | [first_machine_novice_test_and_ladder.md](first_machine_novice_test_and_ladder.md) |
-| 51 | `g_score_imitation`: score AUROC with and without imitation | [phase3_results.md](phase3_results.md) § 3 (`phase3_audit_by_arm.py`), `results/analysis/outputs/score_audit_cuboid_by_arm.csv` |
+| 10 | `g_tiers`: success per tier, original platform | `first_machine/campaign_reports/rq1_geometric/`, `rq1_policy_oracle/`; thesis fig. 6.1 |
+| 11 | `g_icc_pretrain`: seed success per tier without and with pre-training, ICC(1,1) step by step | the same reports (27 trials per seed) |
+| 13 | `g_ladder`: steps to the first success without help | [first_machine_novice_test_and_ladder.md](first_machine_novice_test_and_ladder.md) |
+| 17 | `g_hex_tiers`: AULC of experts and intermediates | [phase3_results.md](phase3_results.md) |
+| 34 | `g_rate`: success against operator time | thesis fig. 6.4 |
+| 36 | `g_hex_timing`: insertions per 100 operator steps, three windows | [hex_asking_offline.md](hex_asking_offline.md) |
+| 44 | `g_scores`: AUROC of six scores against the careless label | `results/analysis/outputs/audit_ei/` (`audit_compare.py`), [comprehensive_study_results.md](comprehensive_study_results.md) § 4, [final_study_results.md](final_study_results.md) |
 | 56 | `g_final_effort`: success, steps and operator steps | [final_study_results.md](final_study_results.md); HIL-SERL 97.3 % without the two NaN runs ([extension_0_2_results.md](extension_0_2_results.md)) |
 | 57, 59 | `g_hex_contrasts`, `g_hex_steps`: the hex study's contrasts and AULC step by step | [phase3_results.md](phase3_results.md) § 2 |
-| 65 | `figures/sampled_ruler.png` | [sampled_ruler_results.md](sampled_ruler_results.md) |
+| 70 | `g_tier_overview`: eight main results over all runs and per operator tier | `gen/tiers.json` (the runs of the learning curves; final study and hex study); `make_figs.py overview` redraws it |
 
 ## 6. Other material you gave me (not data, kept where it is)
 

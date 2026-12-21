@@ -8,23 +8,23 @@ and output for each piece.
 > (git-ignored; back it up). **[data_inventory.md](data_inventory.md)** maps each dataset to its source, its folder,
 > the slide or claim it supports, and the script that computed the numbers.
 
-## Current state (1 Dec 2026) — read this first
+## Current state (20 Dec 2026) — read this first
 
-**Where the thesis stands.** Chapters 1–7 are written and contain every study up to phase 3, which the thesis
-calls **the hex study** (`thesis/`, updated 1 Dec; § 6.4 and § 6.8 are new). Chapters 1–7 have 75 of the 80 counted
-pages. The title page, literature and attachments do not count. The sampled-action test, the update-ratio pilot and
-the reserve runs are not in it yet. The draft goes to the supervisor about 18 Dec; submission is by the end of
-December.
+**Phase 4, the last campaign, ran and is analysed** (7–20 Dec, 300 main runs, all valid):
+**[phase4_results.md](phase4_results.md)**. The temperature limit works: imitation policies act alone in training
+again (30–43 % of late episodes, phase 3: 1–3 %), and sampled actions no longer hurt them. Asking beats random
+requests at the same operator time (+16.5 AULC points, 11/0/1). Asking saves 37 % of the operator's steps against the
+operator deciding alone, at no loss. The full method with imitation (AQI with the limit and the operator-time
+controller) saves 37 % and learns faster (+10.2). With the limit, grading's AULC gain is not significant. Without
+imitation no filter helps, not even a perfect one. Two critics gain more from extra critic updates than the
+ensemble. Specification [../extension_phase4.md](../extension_phase4.md); data
+`results/second_machine/2026-12_phase4/` (read its `READ_FIRST.md`).
 
-**Phase 4, the last campaign** (built 3 Dec 2026, extended 5 Dec, widened 6 Dec; pushed 6 Dec, commit `7963d2c`;
-runs on the second machine from a fresh clone): the temperature limit and
-the operator-time controller, grading and the full method without imitation, and the critic ensemble (the Bernoulli
-mask at 0.7 / 0.8 / none, 2 / 5 / 10 / 20 critic updates per step for HIL-SERL and the ensemble, the critics' bias;
-widened 6 Dec). 308 runs on phase 3's inputs, about 13 days. Specification [../extension_phase4.md](../extension_phase4.md),
-reasons and schedule in [extension_study_plan.md](extension_study_plan.md) § 5.
+**Where the thesis stands.** Chapters 1–7 contain every study up to phase 3, which the thesis calls **the hex study**
+(`thesis/`). Chapters 1–7 have 79 of the 80 counted pages; the title page, literature and attachments do not count.
+Phase 4, the sampled-action test and the update-ratio pilot are not in it yet. Submission is by the end of December.
 
-**Open and urgent:** keep `runs/phase3/` on the second machine. Its checkpoints are needed for the test in
-[phase3_results.md](phase3_results.md) § 7.
+**Open:** keep `runs/phase4/` on the second machine until the thesis is submitted: the weights exist only there. Scoring every arm of phase 4 with sampled actions (agreed on 10 Dec; the tool is on GitHub as commit `77f0eb9`, the prompt for the second machine in `handoff/phase4/PROMPT_sampled_all.md`) has not run yet; it reads those folders.
 
 **Everything learned so far, as slides (6 Dec 2026):** `presentation_bundle/output/AQI-HIL-SERL_Summary_of_findings.pptx`
 (local, 73 slides in the WZL template, with a PDF and speaker notes next to it). Its sections:
@@ -37,14 +37,15 @@ Where each graph's numbers come from: [data_inventory.md](data_inventory.md) § 
    run listed at the end).
 2. **The plan to submission:** [extension_study_plan.md](extension_study_plan.md) § 0 (phase 3 design, schedule) and
    § 9 (thesis integration).
-3. **Phase 3's results:** [phase3_results.md](phase3_results.md) (specification:
-   [../extension_phase3.md](../extension_phase3.md)).
+3. **Phase 4's results (the last campaign):** [phase4_results.md](phase4_results.md) (specification:
+   [../extension_phase4.md](../extension_phase4.md)); **phase 3's:** [phase3_results.md](phase3_results.md)
+   (specification: [../extension_phase3.md](../extension_phase3.md)).
 4. **How a run is trained, stopped and scored**, and what every reported number means:
    [training_budget_and_measurement.md](training_budget_and_measurement.md).
 5. **Where each dataset is and which claim it supports:** [data_inventory.md](data_inventory.md).
 6. **How fast each method converged, in every campaign (added 1 Dec 2026):**
    [steps_to_convergence.md](steps_to_convergence.md).
-7. **How each method learned, as curves (added 1 Dec 2026):** [learning_curves.md](learning_curves.md), 52 graphs in
+7. **How each method learned, as curves (added 1 Dec 2026):** [learning_curves.md](learning_curves.md), 62 graphs in
    the style of the HIL-SERL and REDQ papers. Each results document shows its own graphs; the thesis has eight.
 
 **The research questions** (thesis chapter 1; the September logs below use an older numbering, noted in each):
@@ -55,6 +56,7 @@ measuring and using correction quality; RQ5 both together, and against E2HiL and
 
 | when, where | study | results document |
 |---|---|---|
+| 7–20 Dec, second machine | **extension study phase 4, the last campaign** (308 runs: 300 main + 8 smoke, all valid): the temperature limit and the operator-time controller with imitation, grading and AQI without imitation, the Bernoulli mask (0.7 / 0.8 / none) and 2 / 5 / 10 / 20 critic updates per step for HIL-SERL and the ensemble; phase 3's task and inputs; fixed budget of 20 000 steps | [phase4_results.md](phase4_results.md) (spec [../extension_phase4.md](../extension_phase4.md)) |
 | 1 Dec, second machine | **sampled-action ruler test:** 120 finished phase-3 policies scored with the most likely and with sampled actions, from the ruler's poses and from training's own starts; no training; all 240 scorings valid. Sampled actions drop the imitation policies from 88–100 % to 10–26 % in 72 of 72 runs, the others not at all; the starts change nothing | [sampled_ruler_results.md](sampled_ruler_results.md) (spec [../sampled_ruler.md](../sampled_ruler.md)) |
 | 1–2 Dec, second machine | **update-ratio pilot:** HIL-SERL's 2 critics and the 10-critic ensemble at 2 and 20 critic updates per environment step (REDQ's claim); standard cuboid, careful operators, 24 runs + 4 smoke runs, all valid. Both learn faster at 20, the two critics most; their over-estimation does not grow | [utd_pilot_results.md](utd_pilot_results.md) (spec [../utd_pilot.md](../utd_pilot.md)) |
 | 24 Nov – 1 Dec, second machine | **extension study phase 3** (226 runs): hex peg from the wider start; 3 experts + 3 intermediates, careful and sometimes careless; 12 + 6 arms including E2HiL; fixed budget of 20 000 steps | [phase3_results.md](phase3_results.md) |

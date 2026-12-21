@@ -13,9 +13,17 @@
 > - **Smoke test of the new arms on the hex peg from a wider start range (phase 2):** 8 runs, all with a result. Ruler by tier: intermediate 72 %. *Steps to convergence* (`docs/thesis/steps_to_convergence.md`): 4 of 8 valid runs converged; median by tier: intermediate > 7 571. *Budget and measurement:* cap 8 000 env steps, stops when the 5-pose mini-evaluation succeeds in ≥ 0.6 of its poses 2 times in a row; ruler 9 trials × 8 checkpoints, evaluation success = best window of 3 (see `docs/thesis/training_budget_and_measurement.md`).
 <!-- RUNS-SUMMARY END -->
 
-*Written 2026-11-19; rewritten 2026-11-24 for the phase-3 design as pushed. All runs on the second training machine.
-Contains unpublished results: keep local until you decide to publish.*
+*Written 2026-11-19; rewritten 2026-11-24 for the phase-3 design as pushed. All runs on the second training machine.*
 
+> **State on 20 Dec 2026: phase 4 ran (7–20 Dec) and is analysed** ([phase4_results.md](phase4_results.md)). All 300
+> main runs are valid; every manipulation check held. The temperature limit works (unaided success in training
+> 30–43 % instead of 1–3 %, no sampled-action drop). At the same operator time asking beats random requests
+> (+16.5 AULC points, 11/0/1). Controlled asking saves 37 % of the operator's steps against the operator deciding
+> alone at no loss. The full method with imitation saves 37 % and learns faster (+10.2). With the limit, grading's
+> AULC gain is not significant (+4.9). Without imitation no filter helps, not even a perfect one. Two critics gain
+> more from extra critic updates than the ensemble. The masks 0.7 and 0.8 do the same. **No further campaign.**
+> Next: the thesis (§ 9), then the summary deck.
+>
 > **State on 6 Dec 2026: phase 4, the last campaign of the study, is pushed (commit `7963d2c`) and starts on the
 > second machine from a fresh clone that reads phase 3's folder.** Design in § 5
 > ("Phase 4"); binding specification [docs/extension_phase4.md](../extension_phase4.md). It tests the two fixes that

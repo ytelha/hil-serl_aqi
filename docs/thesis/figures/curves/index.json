@@ -782,5 +782,138 @@
   ],
   "file": "U1.png",
   "runs": 24
+ },
+ "P4-a": {
+  "camp": "P4",
+  "title": "Phase 4: asking and random requests at the same operator time",
+  "caption": "Phase 4: asking and random requests at the same operator time (second machine, revised platform, hex peg from the wider start range (±25 mm, ±0.2 rad); 12 runs per line). Mean over the runs ± 1 standard deviation.",
+  "panels": [
+   "ruler",
+   "success",
+   "alone",
+   "help",
+   "time",
+   "conv"
+  ],
+  "file": "P4-a.png",
+  "runs": 48
+ },
+ "P4-b": {
+  "camp": "P4",
+  "title": "Phase 4, imitation with the temperature limit: grading",
+  "caption": "Phase 4, imitation with the temperature limit: grading (second machine, revised platform, hex peg from the wider start range (±25 mm, ±0.2 rad); 12 runs per line). Mean over the runs ± 1 standard deviation. Temperature: geometric mean and spread on a log axis.",
+  "panels": [
+   "ruler",
+   "alone",
+   "help",
+   "temp"
+  ],
+  "file": "P4-b.png",
+  "runs": 48
+ },
+ "P4-c": {
+  "camp": "P4",
+  "title": "Phase 4: AQI with and without imitation",
+  "caption": "Phase 4: AQI with and without imitation (second machine, revised platform, hex peg from the wider start range (±25 mm, ±0.2 rad); 12 runs per line). Mean over the runs ± 1 standard deviation.",
+  "panels": [
+   "ruler",
+   "success",
+   "alone",
+   "help",
+   "time",
+   "conv"
+  ],
+  "file": "P4-c.png",
+  "runs": 60
+ },
+ "P4-d": {
+  "camp": "P4",
+  "title": "Phase 4, without imitation: what to do with careless corrections",
+  "caption": "Phase 4, without imitation: what to do with careless corrections (second machine, revised platform, hex peg from the wider start range (±25 mm, ±0.2 rad); 12 runs per line). Mean over the runs ± 1 standard deviation.",
+  "panels": [
+   "ruler",
+   "success",
+   "alone",
+   "help",
+   "time",
+   "conv"
+  ],
+  "file": "P4-d.png",
+  "runs": 72
+ },
+ "P4-e": {
+  "camp": "P4",
+  "title": "Phase 4: the ensemble's Bernoulli mask",
+  "caption": "Phase 4: the ensemble's Bernoulli mask (second machine, revised platform, hex peg from the wider start range (±25 mm, ±0.2 rad); 12 runs per line). Mean over the runs ± 1 standard deviation.",
+  "panels": [
+   "ruler",
+   "success",
+   "alone",
+   "help",
+   "time",
+   "conv"
+  ],
+  "file": "P4-e.png",
+  "runs": 36
+ },
+ "P4-f": {
+  "camp": "P4",
+  "title": "Phase 4: asking with each mask, and random requests",
+  "caption": "Phase 4: asking with each mask, and random requests (second machine, revised platform, hex peg from the wider start range (±25 mm, ±0.2 rad); 12 runs per line). Mean over the runs ± 1 standard deviation.",
+  "panels": [
+   "ruler",
+   "success",
+   "alone",
+   "help",
+   "time",
+   "conv"
+  ],
+  "file": "P4-f.png",
+  "runs": 48
+ },
+ "P4-g": {
+  "camp": "P4",
+  "title": "Phase 4: the ensemble at 2, 5, 10 and 20 critic updates per step",
+  "caption": "Phase 4: the ensemble at 2, 5, 10 and 20 critic updates per step (second machine, revised platform, hex peg from the wider start range (±25 mm, ±0.2 rad); 12 runs per line). Mean over the runs ± 1 standard deviation.",
+  "panels": [
+   "ruler",
+   "success",
+   "alone",
+   "help",
+   "time",
+   "conv"
+  ],
+  "file": "P4-g.png",
+  "runs": 48
+ },
+ "P4-h": {
+  "camp": "P4",
+  "title": "Phase 4: HIL-SERL at 2, 5, 10 and 20 critic updates per step",
+  "caption": "Phase 4: HIL-SERL at 2, 5, 10 and 20 critic updates per step (second machine, revised platform, hex peg from the wider start range (±25 mm, ±0.2 rad); 12 runs per line). Mean over the runs ± 1 standard deviation.",
+  "panels": [
+   "ruler",
+   "success",
+   "alone",
+   "help",
+   "time",
+   "conv"
+  ],
+  "file": "P4-h.png",
+  "runs": 48
+ },
+ "P4-i": {
+  "camp": "P4",
+  "title": "Phase 4: two critics and the ensemble at 2 and 20 critic updates per step (REDQ)",
+  "caption": "Phase 4: two critics and the ensemble at 2 and 20 critic updates per step (REDQ) (second machine, revised platform, hex peg from the wider start range (±25 mm, ±0.2 rad); 12 runs per line). Mean over the runs ± 1 standard deviation.",
+  "panels": [
+   "ruler",
+   "bias",
+   "bias_sd",
+   "alone",
+   "help",
+   "conv"
+  ],
+  "file": "P4-i.png",
+  "runs": 48
  }
 }

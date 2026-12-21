@@ -1,5 +1,7 @@
 # Extension study, phase 4: the temperature limit, the operator-time controller, learning without imitation and the critic ensemble
 
+> **Status, 20 Dec 2026: ran and analysed.** Phase 4 ran on the second machine from 7 Dec 20:02 to 20 Dec 02:17 (commit `ee8cf91`, 308 runs). All 300 main runs are valid; three first attempts diverged in their first 100 updates and were retried once, as planned. Every check below held. Results: [thesis/phase4_results.md](thesis/phase4_results.md). The specification below is as the runs used it; the only later addition is the optional sampled scoring of every arm (`--study phase4-all`, 10 Dec), which is not part of the campaign and has not run.
+
 Written 3 December 2026, before any run. Extended on 5 December 2026, still before any run, by a third campaign,
 `Y3_no_imitation` (grading and the full method without imitation, questions Q5 and Q6), and later that day by the
 critic ensemble (the critics' update rate and the Bernoulli mask, questions Q7 and Q8), with the critics' estimation
