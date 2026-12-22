@@ -155,6 +155,12 @@ The four scores added from the literature review
 | `V(onset) (difficulty only)` | μQ at the takeover's first step | a yardstick like the time-only rows: how far does state difficulty alone get? |
 | `-sigma_beta (consistency)` | replayed in time order from steps.jsonl with `serl_launcher/aqi/consistency.py` | its **per-tier means** (should rise expert → novice); its success AUROC is secondary, since σβ is an imitation weight, not an outcome predictor |
 
+Runs of the code before 2026-12-22 took `f_peak`, `d_progress` and
+`d_progress_post` from the wrong part of the state. The audit recognises them by
+the layout in `meta.json` and recomputes the three values from steps.jsonl. For
+runs without a step log it leaves them out. Both forms of B keep the recorded
+value, because they rate the score that the run used.
+
 Also reported: the correlation of each key score with V(onset) (section
 "C2") and per-tier means of V(onset), `a_hind`, `d_progress_post` and σβ.
 

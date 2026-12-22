@@ -625,13 +625,15 @@ def test_retest_icc(scores_a: Dict[str, float],
 # ===========================================================================
 # real AQI-HIL-SERL training logs -> the same pipeline (doc S12 schema)
 # ===========================================================================
-def features_from_aqi_logs(run_dir: str, pos_slice=(0, 3),
+def features_from_aqi_logs(run_dir: str, pos_slice=(4, 7),
                            dt: float = 1.0 / CONTROL_HZ,
                            budget_s: Optional[float] = None) -> dict:
     """Consume one aqi_logs run (steps/segments/episodes.jsonl) and
     return dict(episode_rows, interventions, meta) ready for
     aggregate_operator. Execution features come from the logged proprio
-    positions (pos_slice into `state`) and f_norm; Role-2 features from
+    positions (pos_slice into `state`; the default is x y z of tcp_pose
+    after gripper_pose and tcp_force) and f_norm (not a force in runs of the
+    code before 2026-12-22); Role-2 features from
     the segment records, including the mean-A-hat aggregates (the AQI
     quality numerator re-aggregated per operator, doc S9.5) and - via
     the logged mu_q - the onset margin dV_on = median(mu_q pre-onset) -

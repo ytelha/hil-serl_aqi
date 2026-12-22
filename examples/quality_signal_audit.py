@@ -58,6 +58,9 @@ PART C -- quality scores v2 (docs/quality_scores_v2.md):
      change over the same window. Taken from segments.jsonl when the run
      logged them with the audit's K and discount, else RECOMPUTED from
      steps.jsonl (mu_Q, state, reward per step), so old logs are covered.
+     Runs of the code before 2026-12-22 took f_peak and both progress values
+     from the wrong part of the state: always recomputed from steps.jsonl.
+     B keeps the recorded f_peak, because that is the score these runs used.
      "window-clean" AUROC: only segments whose window closes before the
      episode ends; otherwise the success reward itself sits inside a_hind.
   C2 state difficulty: V(onset) = mu_Q at the takeover's first step as a
@@ -297,12 +300,50 @@ def _load_steps(run_dir):
     return by_ep
 
 
-def _progress_index(cfg):
-    """Index of tcp_pose z in the logged state (the runtime's default
-    progress proxy is -z). From meta.json proprio_slices when logged, else
-    2: tcp_pose is the first proprio key of every experiment in this repo."""
-    sl = (cfg.get("proprio_slices") or {}).get("tcp_pose")
-    return int(sl[0]) + 2 if sl else 2
+# layout of the logged state in the insertion experiments, for runs whose
+# meta.json does not record one
+STATE_LAYOUT = {"gripper_pose": (0, 1), "tcp_force": (1, 4),
+                "tcp_pose": (4, 10), "tcp_torque": (10, 13),
+                "tcp_vel": (13, 19)}
+
+
+def _state_slices(cfg):
+    """({proprio key: (start, end)} in the logged state, recorded right?).
+
+    The state holds the keys in alphabetical order. The code before
+    2026-12-22 added the offsets up in the order of proprio_keys instead, so
+    only the widths are taken from meta.json. A run with such a layout (or
+    none) also took f_peak, d_progress and d_progress_post from the wrong
+    place: see _redo_state_features."""
+    logged = cfg.get("proprio_slices") or {}
+    out, start = {}, 0
+    for key, (a, b) in sorted((logged or STATE_LAYOUT).items()):
+        out[key] = (start, start + int(b) - int(a))
+        start = out[key][1]
+    return out, bool(logged) and all(tuple(logged[k]) == out[k] for k in out)
+
+
+def _redo_state_features(rows, steps, slices, K):
+    """f_peak, d_progress and d_progress_post from the logged states, for a
+    run that recorded them from the wrong place. None without a step log."""
+    f0, f1 = slices["tcp_force"]
+    z = slices["tcp_pose"][0] + 2
+    for r in rows:
+        r.update(f_peak=None, d_progress=None, d_progress_post=None)
+        ep = {t: s["state"] for t, s in
+              ((steps or {}).get(r["episode"]) or {}).items()
+              if s["state"] is not None}
+        seg = [ep[t] for t in range(r["start_step"], r["end_step"]) if t in ep]
+        if not seg:
+            continue
+        seg = np.asarray(seg, float)
+        r["f_peak"] = float(np.linalg.norm(seg[:, f0:f1], axis=1).max())
+        r["d_progress"] = float(seg[-1, z] - seg[0, z])
+        # same window as in _add_post_release
+        last = (r["episode_length"] or max(ep) + 1) - 1
+        end = ep.get(min(r["end_step"] + K, last))
+        if end is not None and r["start_step"] in ep:
+            r["d_progress_post"] = float(end[z] - ep[r["start_step"]][z])
 
 
 def _add_post_release(rows, steps, K, discount, z_idx, online_ok):
@@ -351,7 +392,7 @@ def _add_post_release(rows, steps, K, discount, z_idx, online_ok):
         s0, s1 = (ep.get(start) or {}).get("state"), \
             (ep.get(t_p) or {}).get("state")
         if s0 is not None and s1 is not None and len(s0) > z_idx:
-            r["d_progress_post"] = float(-s1[z_idx] + s0[z_idx])
+            r["d_progress_post"] = float(s1[z_idx] - s0[z_idx])
         if r["v_onset"] is None:
             r["v_onset"] = _f(values[start])
         r["post_source"] = "offline"
@@ -402,6 +443,7 @@ def load_segments(log_root, control_hz=10.0, cap_tolerance=2,
     termination fields (+ PART C fields). Runs without segments are
     skipped."""
     rows = []
+    redone = {True: 0, False: 0}      # runs with a wrong force and height
     for meta_path in sorted(glob.glob(os.path.join(log_root, "*",
                                                    "meta.json"))):
         run_dir = os.path.dirname(meta_path)
@@ -476,12 +518,23 @@ def load_segments(log_root, control_hz=10.0, cap_tolerance=2,
                      and abs(float(cfg["quality_hindsight_discount"])
                              - discount) < 1e-12)
         steps = _load_steps(run_dir) if use_steps else None
+        slices, recorded_right = _state_slices(cfg)
         _add_post_release(run_rows, steps, post_release_steps, discount,
-                          _progress_index(cfg), online_ok)
+                          slices["tcp_pose"][0] + 2, online_ok)
         _add_consistency(run_rows, steps, consistency_k, consistency_min_ref,
                          consistency_queries)
+        # B rates the score the run itself used, so it keeps the recorded
+        # values, also where they were not the force
+        _add_composites(run_rows)
+        if not recorded_right:
+            _redo_state_features(run_rows, steps, slices, post_release_steps)
+            redone[bool(steps)] += 1
         rows.extend(run_rows)
-    _add_composites(rows)
+    if any(redone.values()):
+        print(f"[audit] {sum(redone.values())} run(s) recorded a wrong peak "
+              f"force and progress (code before 2026-12-22): recomputed from "
+              f"steps.jsonl for {redone[True]}, left out for {redone[False]} "
+              "without a step log. B stays as these runs used it.")
     return rows
 
 

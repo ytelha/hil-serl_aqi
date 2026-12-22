@@ -71,8 +71,8 @@ contains the success reward, so it partly re-labels the outcome. The audit's
 
 d_progress_post = progress(s_{t0+L+K}) − progress(s_{t0}).
 
-- `progress_fn` defaults to −z of `tcp_pose`, i.e. insertion depth below the
-  reset pose in the relative frame.
+- `progress_fn` defaults to z of `tcp_pose`, i.e. insertion depth below the
+  reset pose: in the relative frame, z points along the tool, downwards.
 - The window ends at the final next-state when the episode ends inside it.
 - Scaled like the hindsight score (running mean magnitude, sign kept).
 - **Lateral error is not included**: the hole position is not part of the

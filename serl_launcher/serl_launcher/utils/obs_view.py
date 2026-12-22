@@ -41,8 +41,10 @@ def resolve_state_slices(env, config=None):
 
     slices, off = [], 0
     if keys and space is not None:
-        for k in keys:
-            d = int(np.prod(space[k].shape))
+        # the Dict's own order, which flatten() follows: gymnasium sorts a
+        # plain dict by key, so it is not the order of `keys`
+        for k, sub in space.spaces.items():
+            d = int(np.prod(sub.shape))
             slices.append((k, off, off + d))
             off += d
     return slices

@@ -66,30 +66,31 @@ def make_proprio_slicer(env: gym.Env,
     """Map each proprio key to its (start, end) slice in the flattened
     "state" vector produced by SERLObsWrapper.
 
-    SERLObsWrapper flattens a gym.spaces.Dict built in proprio_keys order,
-    so offsets are the cumulative flat dims of the per-key spaces. The
-    wrapper instance is found by walking the wrapper chain.
+    flatten() joins the keys in the order of the wrapper's own
+    gym.spaces.Dict. gymnasium sorts a plain dict by key, so that order is
+    alphabetical (gripper_pose, tcp_force, tcp_pose, ...) and NOT the order
+    of proprio_keys. `proprio_keys` only selects which slices are returned.
+    The wrapper instance is found by walking the wrapper chain.
     """
     proprio_space = None
     e = env
     while e is not None:
         if hasattr(e, "proprio_space"):
             proprio_space = e.proprio_space
-            keys = e.proprio_keys
             break
         e = getattr(e, "env", None)
     if proprio_space is None:
         raise ValueError(
             "Could not find SERLObsWrapper in the wrapper chain; pass "
             "proprio slices explicitly.")
-    if proprio_keys is not None:
-        keys = proprio_keys
     slices = {}
     offset = 0
-    for key in keys:
-        dim = gym.spaces.flatdim(proprio_space[key])
+    for key, space in proprio_space.spaces.items():
+        dim = gym.spaces.flatdim(space)
         slices[key] = (offset, offset + dim)
         offset += dim
+    if proprio_keys is not None:
+        slices = {key: slices[key] for key in proprio_keys}
     return slices
 
 
@@ -135,13 +136,15 @@ class AQIRuntime:
         state_dim = max(end for (_, end) in self.slices.values())
 
         # progress proxy for the Option-A feature table (S5.5): defaults to
-        # the negative z of tcp_pose in the (relative) frame, i.e. insertion
-        # depth below the reset pose. Override per task via `progress_fn`.
+        # z of tcp_pose, i.e. insertion depth below the reset pose.
+        # RelativeFrame gives the pose in the frame of the reset pose, and
+        # the tool's z axis points down, so z GROWS on the way into the
+        # hole. Override per task via `progress_fn`.
         if progress_fn is not None:
             self._progress_fn = progress_fn
         elif "tcp_pose" in self.slices:
             z_idx = self.slices["tcp_pose"][0] + 2
-            self._progress_fn = lambda s: -float(s[z_idx])
+            self._progress_fn = lambda s: float(s[z_idx])
         else:
             self._progress_fn = lambda s: 0.0
 

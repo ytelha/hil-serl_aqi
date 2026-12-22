@@ -54,8 +54,8 @@ flags.DEFINE_string("out_dir", "./skill_report", "output directory")
 flags.DEFINE_list("cuts", None, "optional composite cuts 'lo,hi' from"
                   " anchor operators (skewed cohorts, doc S10.2)")
 flags.DEFINE_float("budget_s", 15.0, "episode budget for censoring")
-flags.DEFINE_string("pos_slice", "0:3", "state slice for positions in"
-                    " AQI logs, e.g. 0:3")
+flags.DEFINE_string("pos_slice", "4:7", "state slice for positions in"
+                    " AQI logs and robot demos (tcp_pose x y z)")
 # validate-synthetic knobs
 flags.DEFINE_integer("val_ops_per_tier", 10, "")
 flags.DEFINE_integer("val_episodes", 12, "")
@@ -64,9 +64,10 @@ flags.DEFINE_integer("val_seed", 3, "")
 TIERS = ["novice", "intermediate", "expert"]
 
 
-def _demo_episode_rows(pkl_path, budget_s):
+def _demo_episode_rows(pkl_path, budget_s, pos_slice):
     """Rebuild per-episode trajectories from a demo pkl (episode ends
-    where dones==1) + sidecar ground truth when present."""
+    where dones==1) + sidecar ground truth when present. Positions: x, z of
+    the toy study's flat state, or pos_slice of a robot's chunked state."""
     with open(pkl_path, "rb") as f:
         transitions = pkl.load(f)
     side = os.path.splitext(pkl_path)[0] + "_groundtruth.json"
@@ -74,12 +75,11 @@ def _demo_episode_rows(pkl_path, budget_s):
     for tr in transitions:
         obs = tr["observations"]
         state = obs["state"] if isinstance(obs, dict) else obs
-        P.append(np.asarray(state, dtype=np.float64)[:3]
-                 if len(np.shape(state)) == 1 else np.asarray(state)[0][:3])
+        state = np.asarray(state, dtype=np.float64)
+        P.append(state[:2] if state.ndim == 1 else state[0][slice(*pos_slice)])
         if tr.get("dones", 0):
-            arr = np.array(P)
             rows.append(SK.episode_features(
-                dict(positions=arr[:, :2] if arr.shape[1] >= 2 else arr,
+                dict(positions=np.array(P),
                      success=bool(tr["infos"].get("succeed", False)),
                      attempts=1),
                 budget_s=budget_s))
@@ -110,7 +110,7 @@ def cmd_assess():
     for path in sorted(glob.glob(FLAGS.demo_glob)) if FLAGS.demo_glob \
             else []:
         oid = os.path.splitext(os.path.basename(path))[0]
-        rows, meta = _demo_episode_rows(path, FLAGS.budget_s)
+        rows, meta = _demo_episode_rows(path, FLAGS.budget_s, (lo, hi))
         if not rows:
             continue
         vecs[oid] = SK.aggregate_operator(rows, FLAGS.budget_s)

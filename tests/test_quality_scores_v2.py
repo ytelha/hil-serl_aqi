@@ -178,15 +178,17 @@ def test_consistency_weight_formula():
 
 
 # ------------------------------------------------ runtime, end to end (fake)
-SLICES = {"tcp_pose": (0, 7), "tcp_force": (7, 10), "tcp_torque": (10, 13)}
+# alphabetical, as gymnasium's flatten() joins the keys
+SLICES = {"tcp_force": (0, 3), "tcp_pose": (3, 10), "tcp_torque": (10, 13)}
+Z = 5                                        # tcp_pose z
 T = 30
 SEGS = [(5, 5), (25, 4)]                     # (onset, length)
 
 
 def _state(t):
     s = np.zeros(13)
-    s[2] = -0.001 * t                        # z goes down: depth = 0.001 t
-    s[7] = 1.0                               # |F| = 1 N (no veto)
+    s[Z] = 0.001 * t                         # the tool's z points down: depth
+    s[0] = 1.0                               # |F| = 1 N (no veto)
     return s
 
 
@@ -198,7 +200,7 @@ def _patch():
     rt.make_proprio_slicer = lambda env, keys=None: dict(SLICES)
     # V(s_t) = mu_Q(s_t, a_robot) = 0.01 t, read back from the state's z
     rt.q_stats_single = lambda agent, obs, a: (
-        float(-np.asarray(obs["state"])[2] * 10.0), 0.1)
+        float(np.asarray(obs["state"])[Z] * 10.0), 0.1)
     rt.stack_obs = lambda obs_list: obs_list
 
     def cf(agent, obs_batch, a_h, a_r):
@@ -303,7 +305,7 @@ def test_hindsight_q_is_negative_for_a_harmful_takeover():
                      quality_post_release_steps=0)
         # V(s_t) = 1 - 0.01 t: every step deeper into the episode is worse
         rt.q_stats_single = lambda agent, obs, a: (
-            float(1.0 + np.asarray(obs["state"])[2] * 10.0), 0.1)
+            float(1.0 - np.asarray(obs["state"])[Z] * 10.0), 0.1)
         _run_episode(r, np.random.default_rng(0), terminal=False)
         r.close()
         segs = _read(tmp, "segments.jsonl")
@@ -372,7 +374,7 @@ def test_audit_recomputes_post_release_scores_like_the_runtime():
         _run_episode(r, np.random.default_rng(0))
         r.close()
         meta = json.loads((Path(tmp) / "r" / "meta.json").read_text())
-        assert meta["config"]["proprio_slices"]["tcp_pose"] == [0, 7]
+        assert meta["config"]["proprio_slices"]["tcp_pose"] == [3, 10]
         online = _audit_rows(tmp)
         assert [x["post_source"] for x in online] == ["online"] * 2
         # a different logged K -> the audit must recompute from steps.jsonl

@@ -246,7 +246,7 @@ Add synthetic demo pkls and/or ground-truth labels:
 - `--labels_json` — `{operator: tier}` truth (`novice`/`intermediate`/`expert`)
   enables **Method C** (LOSO + QWK).
 - `--cuts lo,hi` — composite cuts for skewed cohorts; `--budget_s`, `--pos_slice`
-  match your env (default `0:3` positions in the logged `state`).
+  match your env (default `4:7`: x, y, z of `tcp_pose` in the logged `state`).
 
 Method A (composite) + Method D (Beta-Bernoulli) always run; Method B (k-means)
 runs when ≥ 8 operators; Method C runs when labels are given. Output:
